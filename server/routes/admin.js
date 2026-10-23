@@ -7,6 +7,7 @@ const { getAllReleaseRequests, reviewReleaseRequest } = require('../controllers/
 const { getAuditLogs } = require('../controllers/auditController');
 const { getAlertConfigs, createAlertConfig, updateAlertConfig, deleteAlertConfig } = require('../controllers/alertConfigController');
 const { getObservations, addObservation, deleteObservation } = require('../controllers/scrutinyController');
+const { verifyViaBank } = require('../services/bankApiService');
 const { scanMaturityDates } = require('../services/scheduler');
 
 router.get('/fdrs', verifyToken, requireRole(...ADMIN_ROLES), getAllFDRs);
@@ -32,6 +33,20 @@ router.delete('/alert-configs/:id', verifyToken, requireRole('super_admin'), del
 router.get('/fdrs/:fdr_id/observations', verifyToken, requireRole(...ADMIN_ROLES), getObservations);
 router.post('/fdrs/:fdr_id/observations', verifyToken, requireRole(...ADMIN_ROLES), addObservation);
 router.delete('/observations/:id', verifyToken, requireRole(...ADMIN_ROLES), deleteObservation);
+
+router.post('/fdrs/:fdr_id/verify-bank-api', verifyToken, requireRole(...ADMIN_ROLES), async (req, res) => {
+  try {
+    const verification = await verifyViaBank(parseInt(req.params.fdr_id), req.user.id);
+    await req.audit('bank_api_verification', 'fdr', parseInt(req.params.fdr_id), {
+      verification_status: verification.verification_status,
+      verification_reference: verification.verification_reference,
+    });
+    res.status(201).json({ message: 'Bank API verification completed.', verification });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ message: err.message || 'Bank API verification failed.' });
+  }
+});
 
 router.post('/trigger-scan', verifyToken, requireRole('super_admin'), async (req, res) => {
   try {

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
-import { getFDRById, submitBankVerification, getObservations, addObservation, deleteObservation } from '../api';
+import { getFDRById, submitBankVerification, verifyViaBankAPI, getObservations, addObservation, deleteObservation } from '../api';
 import StatusBadge from '../components/StatusBadge';
 
 const ADMIN_ROLES = ['aicte_admin', 'verifier', 'approver', 'super_admin'];
@@ -29,6 +29,7 @@ export default function FDRDetail() {
   });
   const [verifyLoading, setVerifyLoading] = useState(false);
   const [verifyError, setVerifyError] = useState('');
+  const [bankApiLoading, setBankApiLoading] = useState(false);
 
   const loadData = () => getFDRById(id).then(res => setData(res.data));
 
@@ -70,6 +71,18 @@ export default function FDRDetail() {
       verified_deposit_date: f.deposit_date ? f.deposit_date.split('T')[0] : '',
       verified_fdr_number: f.fdr_number || '',
     }));
+  };
+
+  const handleBankApiVerify = async () => {
+    setBankApiLoading(true);
+    try {
+      await verifyViaBankAPI(id);
+      loadData();
+    } catch (err) {
+      alert(err.response?.data?.message || 'Bank API verification failed.');
+    } finally {
+      setBankApiLoading(false);
+    }
   };
 
   const [observations, setObservations] = useState([]);
@@ -224,10 +237,16 @@ export default function FDRDetail() {
           <div className="flex items-center justify-between mb-4">
             <p className="text-sm font-semibold text-gray-600">Bank Verification</p>
             {isAdmin && !showVerifyForm && (
-              <button onClick={() => { setShowVerifyForm(true); setVerifyError(''); }}
-                className="text-xs bg-blue-900 text-white px-4 py-1.5 rounded-lg hover:bg-blue-800 transition font-medium">
-                + Add Verification
-              </button>
+              <div className="flex items-center gap-2">
+                <button onClick={handleBankApiVerify} disabled={bankApiLoading}
+                  className="text-xs bg-green-600 text-white px-4 py-1.5 rounded-lg hover:bg-green-700 transition font-medium disabled:opacity-50">
+                  {bankApiLoading ? 'Verifying...' : 'Verify via Bank API'}
+                </button>
+                <button onClick={() => { setShowVerifyForm(true); setVerifyError(''); }}
+                  className="text-xs bg-blue-900 text-white px-4 py-1.5 rounded-lg hover:bg-blue-800 transition font-medium">
+                  + Manual Verification
+                </button>
+              </div>
             )}
           </div>
 

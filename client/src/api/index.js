@@ -18,6 +18,7 @@ export const getAdminReports = () => axios.get('/api/admin/reports');
 
 export const submitBankVerification = (fdrId, data) => axios.post(`/api/admin/fdrs/${fdrId}/verify`, data);
 export const getBankVerification = (fdrId) => axios.get(`/api/admin/fdrs/${fdrId}/verification`);
+export const verifyViaBankAPI = (fdrId) => axios.post(`/api/admin/fdrs/${fdrId}/verify-bank-api`);
 
 export const submitReleaseRequest = (data) =>
   axios.post('/api/release/submit', data, { headers: { 'Content-Type': 'multipart/form-data' } });
