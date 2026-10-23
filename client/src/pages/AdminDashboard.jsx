@@ -2,6 +2,23 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { getAdminDashboard, getAllFDRs, updateFDRStatus, flagFDR, unflagFDR } from '../api';
 import StatusBadge from '../components/StatusBadge';
+import { PieChart, Pie, Cell, BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, Legend } from 'recharts';
+
+const STATUS_COLORS = {
+  submitted: '#3B82F6',
+  under_review: '#F59E0B',
+  approved: '#10B981',
+  refund_initiated: '#8B5CF6',
+  refunded: '#6366F1',
+  rejected: '#EF4444',
+};
+
+const VALIDITY_CHART_COLORS = {
+  Active: '#10B981',
+  'Expiring Soon': '#F59E0B',
+  Matured: '#EF4444',
+  Flagged: '#DC2626',
+};
 
 const statusOptions = {
   submitted: ['under_review', 'rejected'],
@@ -113,6 +130,61 @@ export default function AdminDashboard() {
                 <p className="text-2xl font-bold text-purple-600 mt-1">₹{parseFloat(stats.total_refunded_amount || 0).toLocaleString()}</p>
               </div>
             </div>
+
+            {parseInt(stats.total) > 0 && (
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-5">
+                <div className="bg-white rounded-xl border shadow-sm p-5">
+                  <p className="text-sm font-semibold text-gray-600 mb-3">Status Distribution</p>
+                  <ResponsiveContainer width="100%" height={240}>
+                    <PieChart>
+                      <Pie
+                        data={[
+                          { name: 'Submitted', value: parseInt(stats.submitted) || 0 },
+                          { name: 'Under Review', value: parseInt(stats.under_review) || 0 },
+                          { name: 'Approved', value: parseInt(stats.approved) || 0 },
+                          { name: 'Refund Initiated', value: parseInt(stats.refund_initiated) || 0 },
+                          { name: 'Refunded', value: parseInt(stats.refunded) || 0 },
+                          { name: 'Rejected', value: parseInt(stats.rejected) || 0 },
+                        ].filter(d => d.value > 0)}
+                        cx="50%" cy="50%" innerRadius={50} outerRadius={85}
+                        paddingAngle={3} dataKey="value"
+                      >
+                        {Object.values(STATUS_COLORS).map((color, i) => (
+                          <Cell key={i} fill={color} />
+                        ))}
+                      </Pie>
+                      <Tooltip formatter={(value) => [value, 'FDRs']} />
+                      <Legend iconType="circle" iconSize={8}
+                        wrapperStyle={{ fontSize: '12px' }} />
+                    </PieChart>
+                  </ResponsiveContainer>
+                </div>
+
+                <div className="bg-white rounded-xl border shadow-sm p-5">
+                  <p className="text-sm font-semibold text-gray-600 mb-3">Attention Required</p>
+                  <ResponsiveContainer width="100%" height={240}>
+                    <BarChart
+                      data={[
+                        { name: 'Active', value: Math.max(0, parseInt(stats.approved) - parseInt(stats.expiring_soon || 0) - parseInt(stats.matured || 0)) },
+                        { name: 'Expiring Soon', value: parseInt(stats.expiring_soon) || 0 },
+                        { name: 'Matured', value: parseInt(stats.matured) || 0 },
+                        { name: 'Flagged', value: parseInt(stats.flagged) || 0 },
+                      ]}
+                      layout="vertical" margin={{ left: 10, right: 20 }}
+                    >
+                      <XAxis type="number" allowDecimals={false} tick={{ fontSize: 12 }} />
+                      <YAxis type="category" dataKey="name" width={90} tick={{ fontSize: 12 }} />
+                      <Tooltip formatter={(value) => [value, 'FDRs']} />
+                      <Bar dataKey="value" radius={[0, 6, 6, 0]} barSize={28}>
+                        {['Active', 'Expiring Soon', 'Matured', 'Flagged'].map(name => (
+                          <Cell key={name} fill={VALIDITY_CHART_COLORS[name]} />
+                        ))}
+                      </Bar>
+                    </BarChart>
+                  </ResponsiveContainer>
+                </div>
+              </div>
+            )}
 
             {dashData.expiringFDRs?.length > 0 && (
               <div className="bg-orange-50 border border-orange-200 rounded-xl p-5 mb-4">
