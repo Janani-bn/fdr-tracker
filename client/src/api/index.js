@@ -33,6 +33,9 @@ export const getObservations = (fdrId) => axios.get(`/api/admin/fdrs/${fdrId}/ob
 export const addObservation = (fdrId, data) => axios.post(`/api/admin/fdrs/${fdrId}/observations`, data);
 export const deleteObservation = (id) => axios.delete(`/api/admin/observations/${id}`);
 
+export const getFDRRisk = (fdrId) => axios.get(`/api/admin/fdrs/${fdrId}/risk`);
+export const getRiskQueue = () => axios.get('/api/admin/risk-queue');
+
 export const getAlertConfigs = () => axios.get('/api/admin/alert-configs');
 export const createAlertConfig = (data) => axios.post('/api/admin/alert-configs', data);
 export const updateAlertConfig = (id, data) => axios.patch(`/api/admin/alert-configs/${id}`, data);

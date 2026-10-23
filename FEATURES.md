@@ -239,6 +239,9 @@ Instead of a simple admin/user split, we implemented **5 distinct roles** mirror
 ### 10. Real-Time Dashboard with Actionable Intelligence
 The admin dashboard isn't just numbers — it's **prioritized by urgency**. Expiring FDRs are sorted by days remaining, matured FDRs by days overdue, pending verifications by wait time. The charts give instant visual distribution. Every item is clickable. The dashboard answers "what needs my attention right now?" in under 3 seconds.
 
+### 11. Explainable FDR Risk Scoring Engine
+The portal goes beyond individual warning flags by computing a **combined, weighted risk score** for every FDR in real time. Eight distinct signals are evaluated — bank verification mismatches, manual flags, missing documents, overdue verifications, amount mismatches, matured FDRs awaiting action, scrutiny observations, and expiring-but-unverified FDRs — and each contributes a point weight to a total score. Records are classified as **Low (0–30), Medium (31–60), or High Risk (61+)**. Critically, the system doesn't just show a number: it generates a **human-readable explanation** listing every contributing factor, its point weight, and its specific detail (e.g. "Discrepancy: amount submitted ₹25,00,000 but bank confirms ₹24,50,000"). A dedicated **Risk Queue page** ranks all active FDRs by score so reviewers know exactly where to focus. The dashboard's Overview tab shows a high-risk banner when any FDRs cross the threshold, and each FDR Detail page surfaces the risk panel inline so the reviewing officer never has to navigate elsewhere to understand why a record was prioritized. This turns reactive flagging into proactive, evidence-based triage.
+
 ---
 
 ## Quick Answers for Judge Questions

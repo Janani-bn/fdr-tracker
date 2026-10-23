@@ -7,6 +7,7 @@ const { getAllReleaseRequests, reviewReleaseRequest } = require('../controllers/
 const { getAuditLogs } = require('../controllers/auditController');
 const { getAlertConfigs, createAlertConfig, updateAlertConfig, deleteAlertConfig } = require('../controllers/alertConfigController');
 const { getObservations, addObservation, deleteObservation } = require('../controllers/scrutinyController');
+const { getFDRRisk, getRiskQueueHandler } = require('../controllers/riskController');
 const { verifyViaBank } = require('../services/bankApiService');
 const { scanMaturityDates } = require('../services/scheduler');
 
@@ -29,6 +30,9 @@ router.get('/alert-configs', verifyToken, requireRole('super_admin', 'aicte_admi
 router.post('/alert-configs', verifyToken, requireRole('super_admin'), createAlertConfig);
 router.patch('/alert-configs/:id', verifyToken, requireRole('super_admin'), updateAlertConfig);
 router.delete('/alert-configs/:id', verifyToken, requireRole('super_admin'), deleteAlertConfig);
+
+router.get('/risk-queue', verifyToken, requireRole(...ADMIN_ROLES), getRiskQueueHandler);
+router.get('/fdrs/:fdr_id/risk', verifyToken, requireRole(...ADMIN_ROLES), getFDRRisk);
 
 router.get('/fdrs/:fdr_id/observations', verifyToken, requireRole(...ADMIN_ROLES), getObservations);
 router.post('/fdrs/:fdr_id/observations', verifyToken, requireRole(...ADMIN_ROLES), addObservation);

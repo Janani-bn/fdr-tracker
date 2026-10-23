@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
-import { getFDRById, submitBankVerification, verifyViaBankAPI, getObservations, addObservation, deleteObservation } from '../api';
+import { getFDRById, submitBankVerification, verifyViaBankAPI, getObservations, addObservation, deleteObservation, getFDRRisk } from '../api';
 import StatusBadge from '../components/StatusBadge';
 
 const ADMIN_ROLES = ['aicte_admin', 'verifier', 'approver', 'super_admin'];
@@ -90,13 +90,22 @@ export default function FDRDetail() {
   const [obsCategory, setObsCategory] = useState('general');
   const [obsLoading, setObsLoading] = useState(false);
 
+  const [riskData, setRiskData] = useState(null);
+  const [riskExpanded, setRiskExpanded] = useState(false);
+
   const loadObservations = () => {
     if (ADMIN_ROLES.includes(user.role)) {
       getObservations(id).then(r => setObservations(r.data)).catch(() => {});
     }
   };
 
-  useEffect(() => { if (!loading && data) loadObservations(); }, [loading, data]);
+  const loadRisk = () => {
+    if (ADMIN_ROLES.includes(user.role)) {
+      getFDRRisk(id).then(r => setRiskData(r.data)).catch(() => {});
+    }
+  };
+
+  useEffect(() => { if (!loading && data) { loadObservations(); loadRisk(); } }, [loading, data]);
 
   const handleAddObservation = async (e) => {
     e.preventDefault();
@@ -183,6 +192,71 @@ export default function FDRDetail() {
           <div className="bg-red-50 border border-red-200 rounded-xl p-4 mb-5">
             <p className="text-red-700 font-semibold text-sm">Rejection Reason</p>
             <p className="text-red-600 text-sm mt-1">{fdr.rejection_reason}</p>
+          </div>
+        )}
+
+        {isAdmin && riskData && (
+          <div className={`rounded-xl border shadow-sm p-5 mb-5 border-l-4
+            ${riskData.level === 'high' ? 'bg-red-50 border-l-red-500' :
+              riskData.level === 'medium' ? 'bg-amber-50 border-l-amber-400' :
+              'bg-emerald-50 border-l-emerald-400'}`}>
+            <div className="flex items-center justify-between gap-3 flex-wrap">
+              <div className="flex items-center gap-3">
+                <div className={`w-9 h-9 rounded-lg flex items-center justify-center
+                  ${riskData.level === 'high' ? 'bg-red-100' : riskData.level === 'medium' ? 'bg-amber-100' : 'bg-emerald-100'}`}>
+                  <svg className={`w-5 h-5 ${riskData.level === 'high' ? 'text-red-600' : riskData.level === 'medium' ? 'text-amber-600' : 'text-emerald-600'}`}
+                    fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" />
+                  </svg>
+                </div>
+                <div>
+                  <div className="flex items-center gap-2">
+                    <p className="text-sm font-bold text-gray-800">Risk Assessment</p>
+                    <span className={`text-xs font-bold px-2.5 py-0.5 rounded-full
+                      ${riskData.level === 'high' ? 'bg-red-100 text-red-700' :
+                        riskData.level === 'medium' ? 'bg-amber-100 text-amber-700' :
+                        'bg-emerald-100 text-emerald-700'}`}>
+                      {riskData.level === 'high' ? 'High Risk' : riskData.level === 'medium' ? 'Medium Risk' : 'Low Risk'}
+                    </span>
+                  </div>
+                  <p className="text-xs text-gray-500 mt-0.5">
+                    Score: <span className="font-bold text-gray-700">{riskData.score}</span>
+                    {riskData.factors.length > 0 && (
+                      <span className="ml-2">— {riskData.factors[0].label}{riskData.factors.length > 1 ? ` +${riskData.factors.length - 1} more` : ''}</span>
+                    )}
+                  </p>
+                </div>
+              </div>
+              <button onClick={() => setRiskExpanded(p => !p)}
+                className="text-xs font-semibold text-indigo-600 border border-indigo-200 px-3 py-1.5 rounded-lg hover:bg-indigo-50 transition-colors bg-white">
+                {riskExpanded ? 'Hide Details' : 'Explain Score'}
+              </button>
+            </div>
+
+            {riskExpanded && (
+              <div className="mt-4 pt-4 border-t border-gray-200 space-y-2">
+                {riskData.factors.length === 0 ? (
+                  <p className="text-sm text-gray-500">No risk signals detected.</p>
+                ) : riskData.factors.map(f => (
+                  <div key={f.key} className="flex items-start gap-3 bg-white rounded-lg p-3 border border-gray-100 shadow-sm">
+                    <svg className={`w-4 h-4 mt-0.5 shrink-0 ${riskData.level === 'high' ? 'text-red-500' : riskData.level === 'medium' ? 'text-amber-500' : 'text-emerald-500'}`}
+                      fill="currentColor" viewBox="0 0 20 20">
+                      <path fillRule="evenodd" d="M8.257 3.099c.765-1.36 2.722-1.36 3.486 0l5.58 9.92c.75 1.334-.213 2.98-1.742 2.98H4.42c-1.53 0-2.493-1.646-1.743-2.98l5.58-9.92zM11 13a1 1 0 11-2 0 1 1 0 012 0zm-1-8a1 1 0 00-1 1v3a1 1 0 002 0V6a1 1 0 00-1-1z" clipRule="evenodd" />
+                    </svg>
+                    <div className="flex-1 min-w-0">
+                      <div className="flex items-center justify-between gap-2">
+                        <p className="text-sm font-semibold text-gray-800">{f.label}</p>
+                        <span className={`text-xs font-bold px-2 py-0.5 rounded-full shrink-0
+                          ${riskData.level === 'high' ? 'bg-red-100 text-red-700' :
+                            riskData.level === 'medium' ? 'bg-amber-100 text-amber-700' :
+                            'bg-emerald-100 text-emerald-700'}`}>+{f.points} pts</span>
+                      </div>
+                      <p className="text-xs text-gray-500 mt-0.5">{f.detail}</p>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
         )}
 

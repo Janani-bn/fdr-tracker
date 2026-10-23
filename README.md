@@ -24,8 +24,16 @@ A centralized Security Deposit / Fixed Deposit Receipt (FDR) Management Portal f
 - Escalation to super admins for overdue verifications (>14 days) and un-renewed matured FDRs (>30 days)
 - Discrepancy flagging with reasons — institution is notified instantly
 
+### Risk Scoring Engine
+- **Combined risk score** computed per FDR from 8 weighted signals: bank verification mismatch, manual flag, missing document, overdue verification, amount mismatch, matured with no action, scrutiny observations, expiring but unverified
+- Classifies each FDR as **Low / Medium / High Risk** (0–30 / 31–60 / 61+)
+- **Risk Queue page** (`/admin/risk-queue`) ranks all active FDRs by score — highest priority first
+- **Explainable output** — every score comes with a factor-by-factor breakdown showing what triggered it and why
+- Inline risk panel on each FDR Detail page for admins; high-risk banner on the dashboard Overview tab
+
 ### Dashboard & Reports
 - **Admin dashboard** with stat cards, pie chart (status distribution), and bar chart (attention required)
+- High-risk banner on overview when any FDRs exceed the risk threshold, links directly to Risk Queue
 - Expiring FDRs, matured FDRs, and pending verification lists on the overview
 - **Reports page** with 4 tabs: Institution-wise summary, Upcoming Maturity (90 days), Renewal History, Missing Documents
 - **CSV export** on every report tab with date-stamped filenames
@@ -85,7 +93,8 @@ fdr-portal/
 │       │   ├── ReleaseRequestsAdmin.jsx
 │       │   ├── AuditLog.jsx           # Filterable audit trail with CSV export
 │       │   ├── AlertSettings.jsx      # Configurable alert thresholds
-│       │   └── Notifications.jsx      # Full notifications page
+│       │   ├── Notifications.jsx      # Full notifications page
+│       │   └── RiskQueue.jsx          # FDRs ranked by combined risk score
 │       ├── components/
 │       │   ├── Navbar.jsx             # Nav links, notification dropdown
 │       │   ├── ProtectedRoute.jsx
@@ -105,7 +114,8 @@ fdr-portal/
     │   ├── releaseController.js
     │   ├── auditController.js
     │   ├── alertConfigController.js
-    │   └── scrutinyController.js
+    │   ├── scrutinyController.js
+    │   └── riskController.js          # Risk score endpoints
     ├── routes/
     │   ├── auth.js
     │   ├── fdr.js
@@ -118,7 +128,8 @@ fdr-portal/
     ├── services/
     │   ├── scheduler.js               # Daily maturity scanner + escalation
     │   ├── emailService.js            # Nodemailer transport
-    │   └── bankApiService.js          # Mock bank API verification
+    │   ├── bankApiService.js          # Mock bank API verification
+    │   └── riskScoringService.js      # Weighted risk score computation
     ├── utils/
     │   └── encryption.js              # AES-256-GCM encrypt/decrypt
     ├── schema.sql                     # Initial database schema
@@ -261,6 +272,8 @@ curl -X POST http://localhost:5001/api/auth/register \
 | GET | `/fdrs/:id/observations` | Get scrutiny observations |
 | POST | `/fdrs/:id/observations` | Add observation |
 | DELETE | `/observations/:id` | Delete own observation |
+| GET | `/fdrs/:id/risk` | Risk score + explanation for one FDR |
+| GET | `/risk-queue` | All active FDRs ranked by risk score |
 | GET | `/release-requests` | All release requests |
 | PATCH | `/release-requests/:id` | Review release request |
 | GET | `/audit-logs` | Filterable audit logs |

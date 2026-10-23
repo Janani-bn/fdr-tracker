@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { getAdminDashboard, getAllFDRs, updateFDRStatus, flagFDR, unflagFDR } from '../api';
+import { getAdminDashboard, getAllFDRs, updateFDRStatus, flagFDR, unflagFDR, getRiskQueue } from '../api';
 import StatusBadge from '../components/StatusBadge';
 import { PieChart, Pie, Cell, BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, Legend } from 'recharts';
 
@@ -59,12 +59,18 @@ export default function AdminDashboard() {
   const [flagReason, setFlagReason] = useState('');
   const [loading, setLoading] = useState(false);
   const [tab, setTab] = useState('dashboard');
+  const [highRiskCount, setHighRiskCount] = useState(null);
 
   const loadDashboard = () => getAdminDashboard().then(r => setDashData(r.data));
   const loadFDRs = () => getAllFDRs(filters).then(r => setFdrs(r.data));
 
   useEffect(() => { loadDashboard(); }, []);
   useEffect(() => { if (tab === 'fdrs') loadFDRs(); }, [tab, filters]);
+  useEffect(() => {
+    getRiskQueue().then(r => {
+      setHighRiskCount(r.data.filter(x => x.level === 'high').length);
+    }).catch(() => {});
+  }, []);
 
   const handleStatusUpdate = async () => {
     if (!actionForm.status) return;
@@ -125,11 +131,38 @@ export default function AdminDashboard() {
             <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" /></svg>
             Reports
           </Link>
+          <Link to="/admin/risk-queue"
+            className="flex items-center gap-2 px-1 pb-3 text-sm font-semibold border-b-2 -mb-px border-transparent text-red-500 hover:text-red-700 hover:border-red-400 transition-all duration-200">
+            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-2.5L13.732 4.5c-.77-.833-2.694-.833-3.464 0L3.34 16.5c-.77.833.192 2.5 1.732 2.5z" /></svg>
+            Risk Queue
+          </Link>
         </div>
 
         {/* Dashboard Overview Tab */}
         {tab === 'dashboard' && stats && (
           <>
+            {/* Risk Queue Banner */}
+            {highRiskCount > 0 && (
+              <Link to="/admin/risk-queue"
+                className="flex items-center justify-between bg-red-50 border border-red-200 border-l-4 border-l-red-500 rounded-xl px-5 py-4 mb-5 hover:bg-red-100 transition-colors group shadow-sm">
+                <div className="flex items-center gap-3">
+                  <div className="w-9 h-9 bg-red-100 rounded-lg flex items-center justify-center shrink-0">
+                    <svg className="w-5 h-5 text-red-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-2.5L13.732 4.5c-.77-.833-2.694-.833-3.464 0L3.34 16.5c-.77.833.192 2.5 1.732 2.5z" />
+                    </svg>
+                  </div>
+                  <div>
+                    <p className="text-sm font-bold text-red-800">
+                      {highRiskCount} FDR{highRiskCount > 1 ? 's' : ''} flagged as High Risk
+                    </p>
+                    <p className="text-xs text-red-600">Combined risk scoring detected bank mismatches, missing documents or overdue verifications</p>
+                  </div>
+                </div>
+                <span className="text-xs font-semibold text-red-700 border border-red-300 px-3 py-1.5 rounded-lg bg-white group-hover:bg-red-50 transition-colors shrink-0">
+                  View Risk Queue →
+                </span>
+              </Link>
+            )}
             {/* Stat Cards */}
             <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4 mb-6">
               {[

@@ -14,6 +14,7 @@ import ReleaseRequestsAdmin from './pages/ReleaseRequestsAdmin';
 import AuditLog from './pages/AuditLog';
 import AlertSettings from './pages/AlertSettings';
 import Notifications from './pages/Notifications';
+import RiskQueue from './pages/RiskQueue';
 
 const ADMIN_ROLES = ['aicte_admin', 'verifier', 'approver', 'super_admin'];
 
@@ -59,6 +60,9 @@ export default function App() {
           } />
           <Route path="/admin/alert-settings" element={
             <ProtectedRoute adminOnly><AlertSettings /></ProtectedRoute>
+          } />
+          <Route path="/admin/risk-queue" element={
+            <ProtectedRoute adminOnly><RiskQueue /></ProtectedRoute>
           } />
           <Route path="/notifications" element={
             <ProtectedRoute><Notifications /></ProtectedRoute>
