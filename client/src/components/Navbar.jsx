@@ -68,16 +68,26 @@ export default function Navbar() {
 
             {showNotif && (
               <div className="absolute right-0 mt-2 w-80 bg-white text-gray-800 rounded-lg shadow-xl z-50 max-h-80 overflow-y-auto">
-                <div className="p-3 border-b font-semibold text-sm">Notifications</div>
+                <div className="p-3 border-b font-semibold text-sm flex items-center justify-between">
+                  <span>Notifications</span>
+                  <Link to="/notifications" onClick={() => setShowNotif(false)}
+                    className="text-xs text-blue-600 hover:underline">View all</Link>
+                </div>
                 {notifications.length === 0 ? (
                   <div className="p-4 text-sm text-gray-500">No notifications</div>
                 ) : (
-                  notifications.map(n => (
+                  notifications.slice(0, 5).map(n => (
                     <div key={n.id} className={`p-3 text-sm border-b ${n.is_read ? 'bg-white' : 'bg-blue-50'}`}>
                       {n.message}
                       <div className="text-xs text-gray-400 mt-1">{new Date(n.created_at).toLocaleString()}</div>
                     </div>
                   ))
+                )}
+                {notifications.length > 5 && (
+                  <Link to="/notifications" onClick={() => setShowNotif(false)}
+                    className="block text-center text-sm text-blue-600 py-3 hover:bg-gray-50 transition">
+                    View all {notifications.length} notifications
+                  </Link>
                 )}
               </div>
             )}
