@@ -105,11 +105,16 @@ Use this document during the demo and Q&A. It maps every requirement from the pr
 - **In-app notifications** generated for: status changes, bank verification results, flagging, release request updates, maturity warnings
 - **Full notifications page** at `/notifications` with unread filtering and "Mark all read"
 - **Navbar bell icon** with unread count badge and pulse animation
-- **Email notifications** via Nodemailer (optional — falls back to console logging if SMTP not configured)
+- **Email notification system** built with Nodemailer:
+  - The email service is fully implemented and integrated into the scheduler and escalation logic
+  - Maturity warnings (60/30/15/7 days before expiry) and escalation alerts trigger email sends
+  - In the current prototype, emails are logged to the server console (visible in the terminal) instead of being sent, since no SMTP server is connected
+  - In production, this connects to AICTE's email infrastructure — the code is ready, just needs SMTP credentials in the environment config
+  - **All notifications are also delivered in-app in real-time** regardless of email configuration, so no alerts are ever missed
 - **Escalation logic:** The scheduler escalates overdue items to super admins automatically
 - **Configurable thresholds:** Super admins can add/edit/toggle/delete alert thresholds from the Alert Settings page
 
-**Where to demo:** Notifications page, Alert Settings page, navbar bell icon
+**Where to demo:** Notifications page, Alert Settings page, navbar bell icon. For email: run "Run Maturity Scan Now" from Alert Settings and check the server terminal for logged email output.
 
 ---
 
