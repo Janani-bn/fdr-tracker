@@ -1,21 +1,48 @@
 # AICTE FDR Portal — SIH26265
 
-A centralized Security Deposit / Fixed Deposit Receipt (FDR) Management Portal for AICTE. Institutions submit FDR documents digitally, and AICTE admins review, approve, track maturity dates, flag discrepancies, and manage refunds — all in one place.
+A centralized Security Deposit / Fixed Deposit Receipt (FDR) Management Portal for AICTE. Institutions submit FDR documents digitally, and AICTE admins review, approve, track maturity dates, verify via bank APIs, flag discrepancies, and manage refunds — all in one place.
 
 ---
 
 ## Features
 
-- Institution registration and digital FDR submission
+### Core Workflow
+- Institution registration and digital FDR submission with file upload (PDF/JPG/PNG, 5MB max)
 - Admin approval workflow (Submitted → Under Review → Approved → Refund Initiated → Refunded)
-- Validity tracking — Active / Expiring / Matured status on every FDR
-- Automated alerts for FDRs expiring within 30 days and matured FDRs
+- Validity tracking — Active / Expiring / Matured status computed automatically on every FDR
 - Renewal workflow — institutions can submit a linked renewal FDR for expiring/matured ones
-- Discrepancy flagging — admin can flag FDRs with a reason, institution is notified
-- Audit trail — complete status history for every FDR
-- Reports — Institution-wise summary, Upcoming Maturity (90 days), Renewal History
-- Role-based access — Institution vs AICTE Admin
-- In-app notifications on every status change
+- Release/refund request workflow with conditions checklist and admin review
+
+### Bank Verification
+- **Manual verification** — admins enter bank-confirmed details with field-by-field comparison grid (match/mismatch highlighting)
+- **Mock Bank API integration** — one-click automated verification simulating a bank API call, auto-flags on mismatch
+- Verification methods tracked: manual, bank portal, bank letter, phone, bank API
+
+### Monitoring & Alerts
+- Automated daily maturity scanner (runs at 8:00 AM via cron) with configurable thresholds
+- **Configurable alert settings** — super admins manage alert thresholds (e.g. 60/30/15/7 days before maturity)
+- Escalation to super admins for overdue verifications (>14 days) and un-renewed matured FDRs (>30 days)
+- Discrepancy flagging with reasons — institution is notified instantly
+
+### Dashboard & Reports
+- **Admin dashboard** with stat cards, pie chart (status distribution), and bar chart (attention required)
+- Expiring FDRs, matured FDRs, and pending verification lists on the overview
+- **Reports page** with 4 tabs: Institution-wise summary, Upcoming Maturity (90 days), Renewal History, Missing Documents
+- **CSV export** on every report tab with date-stamped filenames
+
+### Notifications
+- In-app notifications on every status change, verification result, and flag action
+- Navbar dropdown showing latest 5 with "View all" link
+- **Full notifications page** (`/notifications`) with unread filtering, mark-all-read, and direct FDR links
+
+### Audit & Security
+- **Audit trail** — complete log of all actions with user, role, IP, entity, and details; filterable and CSV-exportable
+- **Scrutiny observations** — admins can add categorized notes (general, document issue, amount discrepancy, compliance, follow-up) on any FDR
+- **AES-256-GCM encryption** for sensitive fields at rest (FDR number, bank name, branch, document URL)
+- Role-based access control with 5 roles: institution, aicte_admin, verifier, approver, super_admin
+- Helmet security headers, CORS whitelist, rate limiting (login: 10/15min, API: 100/min)
+- JWT authentication with 24-hour token expiry
+- Secure file uploads with type filtering and size limits
 
 ---
 
@@ -26,8 +53,12 @@ A centralized Security Deposit / Fixed Deposit Receipt (FDR) Management Portal f
 | Frontend | React.js + Tailwind CSS + Vite |
 | Backend | Node.js + Express |
 | Database | PostgreSQL |
-| Auth | JWT (role-based) |
+| Auth | JWT (role-based, 5 roles) |
+| Charts | Recharts |
 | File Upload | Multer |
+| Encryption | AES-256-GCM (Node.js crypto) |
+| Email | Nodemailer (optional, falls back to console) |
+| Scheduler | node-cron |
 
 ---
 
@@ -35,18 +66,56 @@ A centralized Security Deposit / Fixed Deposit Receipt (FDR) Management Portal f
 
 ```
 fdr-portal/
-├── client/          # React frontend (port 3001)
+├── client/                        # React frontend
 │   └── src/
-│       ├── pages/   # Login, Register, Dashboard, SubmitFDR, FDRDetail, AdminDashboard, Reports
+│       ├── pages/
+│       │   ├── Login.jsx
+│       │   ├── Register.jsx
+│       │   ├── InstitutionDashboard.jsx
+│       │   ├── SubmitFDR.jsx
+│       │   ├── FDRDetail.jsx          # Bank verification, observations, release requests
+│       │   ├── AdminDashboard.jsx     # Charts, stats, FDR list with filters
+│       │   ├── Reports.jsx            # 4-tab reports with CSV export
+│       │   ├── ReleaseRequest.jsx
+│       │   ├── ReleaseRequestsAdmin.jsx
+│       │   ├── AuditLog.jsx           # Filterable audit trail with CSV export
+│       │   ├── AlertSettings.jsx      # Configurable alert thresholds
+│       │   └── Notifications.jsx      # Full notifications page
 │       ├── components/
-│       ├── context/
-│       └── api/
-└── server/          # Node/Express backend (port 5001)
+│       │   ├── Navbar.jsx             # Nav links, notification dropdown
+│       │   ├── ProtectedRoute.jsx
+│       │   └── StatusBadge.jsx
+│       ├── context/AuthContext.jsx
+│       ├── api/index.js
+│       └── utils/exportCsv.js
+└── server/                        # Node/Express backend (port 5001)
     ├── controllers/
+    │   ├── authController.js
+    │   ├── fdrController.js
+    │   ├── adminController.js
+    │   ├── bankVerificationController.js
+    │   ├── releaseController.js
+    │   ├── auditController.js
+    │   ├── alertConfigController.js
+    │   └── scrutinyController.js
     ├── routes/
+    │   ├── auth.js
+    │   ├── fdr.js
+    │   ├── admin.js
+    │   └── release.js
     ├── middleware/
-    ├── schema.sql
-    └── migration.sql
+    │   ├── auth.js                    # JWT verification + role-based access
+    │   ├── auditLogger.js             # Audit trail middleware
+    │   └── rateLimiter.js             # Login + API rate limiting
+    ├── services/
+    │   ├── scheduler.js               # Daily maturity scanner + escalation
+    │   ├── emailService.js            # Nodemailer transport
+    │   └── bankApiService.js          # Mock bank API verification
+    ├── utils/
+    │   └── encryption.js              # AES-256-GCM encrypt/decrypt
+    ├── schema.sql                     # Initial database schema
+    ├── migration_v2.sql               # Audit logs, release requests, bank verifications, alert configs
+    └── migration_v3.sql               # Scrutiny observations
 ```
 
 ---
@@ -62,6 +131,8 @@ fdr-portal/
 ```bash
 createdb fdr_portal
 psql fdr_portal < server/schema.sql
+psql fdr_portal < server/migration_v2.sql
+psql fdr_portal < server/migration_v3.sql
 ```
 
 ### 2. Backend Setup
@@ -80,11 +151,14 @@ DB_NAME=fdr_portal
 DB_USER=your_postgres_username
 DB_PASSWORD=your_postgres_password
 JWT_SECRET=your_secret_key
+ENCRYPTION_KEY=your_encryption_key_for_sensitive_data
 ```
+
+> **Note:** `ENCRYPTION_KEY` is optional. If not set, sensitive fields are stored in plaintext with a console warning. Once set, new FDR submissions will have fields encrypted. Existing unencrypted data continues to work.
 
 ```bash
 npm install
-npm run dev
+npm start
 ```
 
 Server runs at `http://localhost:5001`
@@ -97,33 +171,93 @@ npm install
 npm run dev
 ```
 
-Frontend runs at `http://localhost:3001`
+Frontend runs at `http://localhost:5173`
 
-### 4. Create Admin User
+### 4. Create Users
 
+**Admin user:**
 ```bash
 curl -X POST http://localhost:5001/api/auth/register \
   -H "Content-Type: application/json" \
   -d '{"name":"AICTE Admin","email":"admin@aicte.in","password":"admin123","role":"aicte_admin"}'
 ```
 
+**Super admin** (for alert settings and system controls):
+```bash
+curl -X POST http://localhost:5001/api/auth/register \
+  -H "Content-Type: application/json" \
+  -d '{"name":"Super Admin","email":"superadmin@aicte.in","password":"admin123","role":"super_admin"}'
+```
+
+**Institution user:** Register via the web UI at `/register`.
+
 ---
 
 ## Usage
 
-| Role | URL | Login |
-|------|-----|-------|
-| AICTE Admin | `http://localhost:3001` | admin@aicte.in / admin123 |
-| Institution | `http://localhost:3001/register` | Register first |
+| Role | Access | Capabilities |
+|------|--------|-------------|
+| Institution | Dashboard, Submit FDR, FDR Detail, Release Request, Notifications | Submit FDRs, view status, request release/refund |
+| AICTE Admin | All admin pages | Review FDRs, verify, flag, reports, audit log |
+| Verifier | Admin dashboard, FDR list | Verify FDRs, add observations |
+| Approver | Admin dashboard, releases | Approve/reject FDRs and release requests |
+| Super Admin | All + Alert Settings + Maturity Scan | Full access including system configuration |
 
-### Run Migration (if updating existing DB)
-```bash
-psql fdr_portal < server/migration.sql
-```
+---
+
+## API Endpoints
+
+### Auth (`/api/auth`)
+| Method | Endpoint | Description |
+|--------|----------|-------------|
+| POST | `/register` | Register user |
+| POST | `/login` | Login (returns JWT) |
+| GET | `/profile` | Get current user profile |
+
+### FDR (`/api/fdr`)
+| Method | Endpoint | Description |
+|--------|----------|-------------|
+| POST | `/submit` | Submit FDR (with file upload) |
+| GET | `/my` | List institution's FDRs |
+| GET | `/notifications` | User's notifications |
+| PATCH | `/notifications/read` | Mark all read |
+| GET | `/:id` | FDR detail + history + verifications + release requests |
+| GET | `/:id/document` | Download FDR document |
+
+### Admin (`/api/admin`)
+| Method | Endpoint | Description |
+|--------|----------|-------------|
+| GET | `/dashboard` | Dashboard stats and lists |
+| GET | `/fdrs` | All FDRs with filters |
+| PATCH | `/fdrs/:id/status` | Update FDR status |
+| PATCH | `/fdrs/:id/flag` | Flag FDR |
+| PATCH | `/fdrs/:id/unflag` | Unflag FDR |
+| GET | `/reports` | All reports data |
+| POST | `/fdrs/:id/verify` | Submit manual bank verification |
+| POST | `/fdrs/:id/verify-bank-api` | Verify via mock bank API |
+| GET | `/fdrs/:id/verification` | Get verification records |
+| GET | `/fdrs/:id/observations` | Get scrutiny observations |
+| POST | `/fdrs/:id/observations` | Add observation |
+| DELETE | `/observations/:id` | Delete own observation |
+| GET | `/release-requests` | All release requests |
+| PATCH | `/release-requests/:id` | Review release request |
+| GET | `/audit-logs` | Filterable audit logs |
+| GET | `/alert-configs` | Alert configurations |
+| POST | `/alert-configs` | Create alert config |
+| PATCH | `/alert-configs/:id` | Update alert config |
+| DELETE | `/alert-configs/:id` | Delete alert config |
+| POST | `/trigger-scan` | Trigger maturity scan manually |
+
+### Release (`/api/release`)
+| Method | Endpoint | Description |
+|--------|----------|-------------|
+| POST | `/submit` | Submit release/refund request |
+| GET | `/my` | Institution's release requests |
+| GET | `/fdr/:fdr_id` | Release requests for a specific FDR |
 
 ---
 
 ## Problem Statement
 
-**SIH26265** — Streamline of Security Deposit / FDR Portal  
+**SIH26265** — Streamline of Security Deposit / FDR Portal
 Organization: AICTE, Ministry of Education, Government of India
