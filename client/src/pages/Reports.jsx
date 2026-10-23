@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { getAdminReports } from '../api';
 import { useAuth } from '../context/AuthContext';
 import { Navigate, Link } from 'react-router-dom';
+import { exportToCSV } from '../utils/exportCsv';
 
 export default function Reports() {
   const { user } = useAuth();
@@ -19,6 +20,51 @@ export default function Reports() {
 
   const { institutionWise, upcomingMaturity, renewalHistory, missingDocuments } = data || {};
 
+  const exportHandlers = {
+    institution: () => exportToCSV(institutionWise || [], [
+      { label: 'Institution', key: 'institution_name' },
+      { label: 'AICTE ID', key: 'aicte_id' },
+      { label: 'Region', key: r => r.region || 'N/A' },
+      { label: 'Total', key: 'total' },
+      { label: 'Approved', key: 'approved' },
+      { label: 'Pending', key: 'pending' },
+      { label: 'Refunded', key: 'refunded' },
+      { label: 'Active Amount', key: r => parseFloat(r.active_amount || 0) },
+      { label: 'Expiring', key: 'expiring' },
+      { label: 'Matured', key: 'matured' },
+      { label: 'Flagged', key: 'flagged' },
+    ], 'institution_wise_report'),
+    maturity: () => exportToCSV(upcomingMaturity || [], [
+      { label: 'Institution', key: 'institution_name' },
+      { label: 'AICTE ID', key: 'aicte_id' },
+      { label: 'Submission ID', key: 'submission_id' },
+      { label: 'FDR Number', key: 'fdr_number' },
+      { label: 'Bank', key: 'bank_name' },
+      { label: 'Amount', key: r => parseFloat(r.deposit_amount) },
+      { label: 'Maturity Date', key: r => new Date(r.maturity_date).toLocaleDateString() },
+      { label: 'Days Left', key: 'days_left' },
+    ], 'upcoming_maturity_report'),
+    renewal: () => exportToCSV(renewalHistory || [], [
+      { label: 'Institution', key: 'institution_name' },
+      { label: 'AICTE ID', key: 'aicte_id' },
+      { label: 'Renewal Submission ID', key: 'submission_id' },
+      { label: 'Renewed From', key: r => r.renewed_from || '—' },
+      { label: 'Status', key: 'status' },
+      { label: 'Amount', key: r => parseFloat(r.deposit_amount) },
+      { label: 'Submitted On', key: r => new Date(r.submitted_at).toLocaleDateString() },
+    ], 'renewal_history_report'),
+    missing: () => exportToCSV(missingDocuments || [], [
+      { label: 'Institution', key: 'institution_name' },
+      { label: 'AICTE ID', key: 'aicte_id' },
+      { label: 'Submission ID', key: 'submission_id' },
+      { label: 'FDR Number', key: 'fdr_number' },
+      { label: 'Amount', key: r => parseFloat(r.deposit_amount) },
+      { label: 'Status', key: 'status' },
+      { label: 'Missing FDR Document', key: r => r.missing_fdr_doc ? 'Yes' : 'No' },
+      { label: 'Missing Bank Verification', key: r => r.missing_bank_verification ? 'Yes' : 'No' },
+    ], 'missing_documents_report'),
+  };
+
   const tabs = [
     { key: 'institution', label: 'Institution-wise' },
     { key: 'maturity', label: 'Upcoming Maturity' },
@@ -29,7 +75,13 @@ export default function Reports() {
   return (
     <div className="min-h-screen bg-gray-50">
       <div className="max-w-6xl mx-auto p-6">
-        <h1 className="text-2xl font-bold text-gray-800 mb-1">Reports</h1>
+        <div className="flex items-center justify-between mb-1">
+          <h1 className="text-2xl font-bold text-gray-800">Reports</h1>
+          <button onClick={exportHandlers[tab]}
+            className="text-sm bg-green-600 text-white px-4 py-2 rounded-lg hover:bg-green-700 transition font-medium">
+            Export CSV
+          </button>
+        </div>
         <p className="text-gray-500 text-sm mb-6">FDR Management Analytics & Monitoring</p>
 
         <div className="flex gap-2 mb-6 border-b">
