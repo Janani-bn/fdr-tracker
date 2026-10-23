@@ -205,6 +205,42 @@ Use this document during the demo and Q&A. It maps every requirement from the pr
 
 ---
 
+## What Makes This Prototype Unique
+
+Most FDR management approaches rely on spreadsheets, email chains, and manual follow-ups. Here's what sets our solution apart:
+
+### 1. Dual-Mode Bank Verification (Manual + API)
+Most systems only support manual data entry for verification. We built **two verification paths** — admins can enter bank-confirmed details manually OR trigger an automated bank API call with one click. The system then shows a **field-by-field comparison grid** with instant visual match/mismatch indicators. This means a verifier can process an FDR in seconds instead of cross-checking documents by hand. In production, the API mode plugs directly into bank open banking interfaces (HDFC, SBI, ICICI, etc.) with zero code changes.
+
+### 2. Submitted vs. Verified Data Separation
+The system **clearly distinguishes** between what the institution claims and what the bank confirms. Every verification record stores both sets of data side-by-side. This is critical for regulatory work — you can always trace whether a piece of information came from the institution or was independently confirmed by the bank.
+
+### 3. Self-Healing Alert System with Configurable Thresholds
+Unlike hardcoded reminder systems, our alert engine is **fully configurable from the UI** — super admins can add, remove, enable, or disable thresholds (e.g., alert at 90 days, 45 days, 7 days) without touching any code. The scheduler automatically picks up changes. It also **self-escalates** — if an institution ignores a maturity warning for 30 days or a verification sits pending for 14 days, the system automatically escalates to super admins without anyone having to remember to follow up.
+
+### 4. Scrutiny Observations — Informal Audit Layer
+Beyond the formal audit trail (which logs system actions automatically), we added **scrutiny observations** — a way for admins to leave categorized notes on any FDR. This fills a gap that formal status changes can't: "I called the bank, waiting for callback" or "Document looks altered, need physical copy." These observations create an informal but traceable review history that persists across officer changes.
+
+### 5. Complete Renewal Chain Tracking
+When an institution renews an FDR, the new submission is **linked to the original** via a database reference. The UI shows cross-links in both directions ("Renewal of FDR-2024-001" and "Renewed as RNW-2025-003"). The Reports page has a dedicated renewal history view. This means you can trace any instrument back through its entire lifecycle — original → renewal → re-renewal — without searching through documents.
+
+### 6. Field-Level Encryption for Financial Data
+We don't just encrypt the database connection — we encrypt **individual sensitive fields** (FDR numbers, bank names, document paths) using AES-256-GCM with unique random IVs per value. Even if someone gains direct database access, the financial data is unreadable without the encryption key. The system transparently encrypts on write and decrypts on read — users never see the difference.
+
+### 7. Missing Documents Detection
+Instead of manually checking which institutions haven't submitted documents, the system **automatically identifies** FDRs that are missing either an uploaded FDR certificate or a completed bank verification. This is surfaced as a dedicated report tab that admins can export and act on — turning a manual audit into a one-click report.
+
+### 8. Release Workflow with Compliance Checklist
+Release/refund requests aren't just a button click — institutions must **acknowledge compliance conditions** (all approval conditions fulfilled, no pending requirements, minimum period completed, etc.) before submitting. This creates a digital record of compliance acknowledgment that protects both the institution and AICTE, replacing paper-based undertaking letters.
+
+### 9. Role Granularity Beyond Admin/User
+Instead of a simple admin/user split, we implemented **5 distinct roles** mirroring real AICTE organizational structure — Institution, AICTE Admin, Verifier, Approver, and Super Admin. Each role sees exactly what they need. A verifier can verify FDRs but can't approve them. An approver can approve but can't configure system alerts. This enforces separation of duties, which is critical for financial regulatory systems.
+
+### 10. Real-Time Dashboard with Actionable Intelligence
+The admin dashboard isn't just numbers — it's **prioritized by urgency**. Expiring FDRs are sorted by days remaining, matured FDRs by days overdue, pending verifications by wait time. The charts give instant visual distribution. Every item is clickable. The dashboard answers "what needs my attention right now?" in under 3 seconds.
+
+---
+
 ## Quick Answers for Judge Questions
 
 **Q: How does the system handle bank verification?**
