@@ -46,7 +46,6 @@ export default function Navbar() {
   const navLinks = isAdmin
     ? [
         { to: '/admin', label: 'Dashboard' },
-        { to: '/admin/release-requests', label: 'Releases' },
         { to: '/admin/audit-log', label: 'Audit Log' },
         { to: '/admin/alert-settings', label: 'Alerts' },
       ]

@@ -107,21 +107,21 @@ export default function AdminDashboard() {
         </div>
       </div>
 
-      <div className="max-w-7xl mx-auto px-6 -mt-4">
+      <div className="max-w-7xl mx-auto px-6 mt-6">
         {/* Tab Bar */}
-        <div className="flex items-center gap-2 mb-6">
+        <div className="flex items-center gap-6 mb-6 border-b border-gray-200">
           {tabItems.map(t => (
             <button key={t.key} onClick={() => setTab(t.key)}
-              className={`flex items-center gap-2 px-5 py-2.5 rounded-full text-sm font-semibold transition-all duration-200 shadow-sm
+              className={`flex items-center gap-2 px-1 pb-3 text-sm font-semibold border-b-2 -mb-px transition-all duration-200
                 ${tab === t.key
-                  ? 'bg-white text-indigo-900 shadow-md ring-1 ring-indigo-100'
-                  : 'bg-white/60 text-gray-500 hover:bg-white hover:text-gray-700 hover:shadow'}`}>
+                  ? 'border-indigo-600 text-indigo-900'
+                  : 'border-transparent text-gray-400 hover:text-gray-600 hover:border-gray-300'}`}>
               {t.icon}
               {t.label}
             </button>
           ))}
           <Link to="/reports"
-            className="flex items-center gap-2 px-5 py-2.5 rounded-full text-sm font-semibold bg-white/60 text-gray-500 hover:bg-white hover:text-gray-700 hover:shadow transition-all duration-200 shadow-sm">
+            className="flex items-center gap-2 px-1 pb-3 text-sm font-semibold border-b-2 -mb-px border-transparent text-gray-400 hover:text-gray-600 hover:border-gray-300 transition-all duration-200">
             <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" /></svg>
             Reports
           </Link>
