@@ -14,6 +14,8 @@ const verifyToken = (req, res, next) => {
   }
 };
 
+const ADMIN_ROLES = ['aicte_admin', 'verifier', 'approver', 'super_admin'];
+
 const requireRole = (...roles) => (req, res, next) => {
   if (!roles.includes(req.user.role)) {
     return res.status(403).json({ message: 'Access denied. Insufficient role.' });
@@ -21,4 +23,4 @@ const requireRole = (...roles) => (req, res, next) => {
   next();
 };
 
-module.exports = { verifyToken, requireRole };
+module.exports = { verifyToken, requireRole, ADMIN_ROLES };

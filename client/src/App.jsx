@@ -9,12 +9,17 @@ import SubmitFDR from './pages/SubmitFDR';
 import FDRDetail from './pages/FDRDetail';
 import AdminDashboard from './pages/AdminDashboard';
 import Reports from './pages/Reports';
+import ReleaseRequest from './pages/ReleaseRequest';
+import ReleaseRequestsAdmin from './pages/ReleaseRequestsAdmin';
+import AuditLog from './pages/AuditLog';
+
+const ADMIN_ROLES = ['aicte_admin', 'verifier', 'approver', 'super_admin'];
 
 function RootRedirect() {
   const { user, loading } = useAuth();
   if (loading) return null;
   if (!user) return <Navigate to="/login" replace />;
-  return <Navigate to={user.role === 'aicte_admin' ? '/admin' : '/dashboard'} replace />;
+  return <Navigate to={ADMIN_ROLES.includes(user.role) ? '/admin' : '/dashboard'} replace />;
 }
 
 export default function App() {
@@ -32,14 +37,23 @@ export default function App() {
           <Route path="/submit" element={
             <ProtectedRoute role="institution"><SubmitFDR /></ProtectedRoute>
           } />
+          <Route path="/release-request/:fdrId" element={
+            <ProtectedRoute role="institution"><ReleaseRequest /></ProtectedRoute>
+          } />
           <Route path="/fdr/:id" element={
             <ProtectedRoute><FDRDetail /></ProtectedRoute>
           } />
           <Route path="/admin" element={
-            <ProtectedRoute role="aicte_admin"><AdminDashboard /></ProtectedRoute>
+            <ProtectedRoute adminOnly><AdminDashboard /></ProtectedRoute>
           } />
           <Route path="/reports" element={
-            <ProtectedRoute role="aicte_admin"><Reports /></ProtectedRoute>
+            <ProtectedRoute adminOnly><Reports /></ProtectedRoute>
+          } />
+          <Route path="/admin/release-requests" element={
+            <ProtectedRoute adminOnly><ReleaseRequestsAdmin /></ProtectedRoute>
+          } />
+          <Route path="/admin/audit-log" element={
+            <ProtectedRoute adminOnly><AuditLog /></ProtectedRoute>
           } />
         </Routes>
       </BrowserRouter>

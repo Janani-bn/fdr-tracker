@@ -1,6 +1,7 @@
 const pool = require('../config/db');
 const { v4: uuidv4 } = require('uuid');
 const path = require('path');
+const fs = require('fs');
 
 const submitFDR = async (req, res) => {
   const { fdr_number, bank_name, branch_name, deposit_amount, deposit_date, maturity_date, purpose, renewal_of } = req.body;
@@ -27,13 +28,17 @@ const submitFDR = async (req, res) => {
       [fdr.id, 'submitted', req.user.id, renewal_of ? 'Renewal FDR submitted by institution' : 'FDR submitted by institution']
     );
 
-    const admins = await pool.query("SELECT id FROM users WHERE role = 'aicte_admin'");
+    const admins = await pool.query("SELECT id FROM users WHERE role IN ('aicte_admin', 'verifier', 'approver', 'super_admin')");
     for (const admin of admins.rows) {
       await pool.query(
         'INSERT INTO notifications (user_id, message, fdr_id) VALUES ($1,$2,$3)',
         [admin.id, renewal_of ? `Renewal FDR submitted: ${submission_id}` : `New FDR submission received: ${submission_id}`, fdr.id]
       );
     }
+
+    await req.audit('fdr_submitted', 'fdr', fdr.id, {
+      submission_id, fdr_number, bank_name, deposit_amount, renewal_of: renewal_of || null,
+    });
 
     res.status(201).json({ message: renewal_of ? 'Renewal FDR submitted successfully.' : 'FDR submitted successfully.', fdr });
   } catch (err) {
@@ -99,8 +104,56 @@ const getFDRById = async (req, res) => {
       [id]
     );
 
-    res.json({ fdr, history: history.rows });
+    const verifications = await pool.query(
+      `SELECT bv.*, u.name as verified_by_name
+       FROM bank_verifications bv
+       LEFT JOIN users u ON bv.verified_by = u.id
+       WHERE bv.fdr_id = $1
+       ORDER BY bv.created_at DESC`,
+      [id]
+    );
+
+    const releaseRequests = await pool.query(
+      `SELECT rr.*, u.name as reviewed_by_name
+       FROM release_requests rr
+       LEFT JOIN users u ON rr.reviewed_by = u.id
+       WHERE rr.fdr_id = $1
+       ORDER BY rr.created_at DESC`,
+      [id]
+    );
+
+    res.json({
+      fdr,
+      history: history.rows,
+      verifications: verifications.rows,
+      releaseRequests: releaseRequests.rows,
+    });
   } catch (err) {
+    res.status(500).json({ message: 'Server error.' });
+  }
+};
+
+const downloadDocument = async (req, res) => {
+  const { id } = req.params;
+  try {
+    const result = await pool.query('SELECT * FROM fdr_submissions WHERE id = $1', [id]);
+    if (result.rows.length === 0) return res.status(404).json({ message: 'FDR not found.' });
+
+    const fdr = result.rows[0];
+    if (req.user.role === 'institution' && fdr.institution_id !== req.user.institution_id) {
+      return res.status(403).json({ message: 'Access denied.' });
+    }
+
+    if (!fdr.document_url) return res.status(404).json({ message: 'No document uploaded.' });
+
+    const filepath = path.join(__dirname, '..', fdr.document_url);
+    if (!fs.existsSync(filepath)) return res.status(404).json({ message: 'File not found on server.' });
+
+    await req.audit('document_download', 'fdr', parseInt(id), { document_name: fdr.document_name });
+
+    res.sendFile(filepath);
+  } catch (err) {
+    console.error(err);
     res.status(500).json({ message: 'Server error.' });
   }
 };
@@ -108,7 +161,7 @@ const getFDRById = async (req, res) => {
 const getNotifications = async (req, res) => {
   try {
     const result = await pool.query(
-      'SELECT * FROM notifications WHERE user_id = $1 ORDER BY created_at DESC LIMIT 20',
+      `SELECT * FROM notifications WHERE user_id = $1 ORDER BY created_at DESC LIMIT 30`,
       [req.user.id]
     );
     res.json(result.rows);
@@ -126,4 +179,4 @@ const markNotificationsRead = async (req, res) => {
   }
 };
 
-module.exports = { submitFDR, getMyFDRs, getFDRById, getNotifications, markNotificationsRead };
+module.exports = { submitFDR, getMyFDRs, getFDRById, downloadDocument, getNotifications, markNotificationsRead };

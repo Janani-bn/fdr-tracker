@@ -3,6 +3,8 @@ import axios from 'axios';
 
 const AuthContext = createContext(null);
 
+const ADMIN_ROLES = ['aicte_admin', 'verifier', 'approver', 'super_admin'];
+
 export const AuthProvider = ({ children }) => {
   const [user, setUser] = useState(null);
   const [institution, setInstitution] = useState(null);
@@ -38,8 +40,10 @@ export const AuthProvider = ({ children }) => {
     setInstitution(null);
   };
 
+  const isAdmin = user ? ADMIN_ROLES.includes(user.role) : false;
+
   return (
-    <AuthContext.Provider value={{ user, institution, loading, login, logout }}>
+    <AuthContext.Provider value={{ user, institution, loading, login, logout, isAdmin }}>
       {children}
     </AuthContext.Provider>
   );

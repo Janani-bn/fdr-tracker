@@ -1,8 +1,17 @@
 import { useEffect, useState } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
-import { getFDRById } from '../api';
+import { getFDRById, submitBankVerification } from '../api';
 import StatusBadge from '../components/StatusBadge';
+
+const ADMIN_ROLES = ['aicte_admin', 'verifier', 'approver', 'super_admin'];
+
+const verificationStatusColor = {
+  verified: 'bg-green-100 text-green-700',
+  mismatch: 'bg-red-100 text-red-700',
+  failed: 'bg-red-100 text-red-700',
+  pending: 'bg-yellow-100 text-yellow-700',
+};
 
 const statusSteps = ['submitted', 'under_review', 'approved', 'refund_initiated', 'refunded'];
 
@@ -11,15 +20,63 @@ export default function FDRDetail() {
   const { user } = useAuth();
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [showVerifyForm, setShowVerifyForm] = useState(false);
+  const [verifyForm, setVerifyForm] = useState({
+    verification_status: '', verified_amount: '', verified_bank_name: '',
+    verified_branch: '', verified_maturity_date: '', verified_deposit_date: '',
+    verified_fdr_number: '', verification_reference: '', verification_method: 'manual',
+    discrepancies: '',
+  });
+  const [verifyLoading, setVerifyLoading] = useState(false);
+  const [verifyError, setVerifyError] = useState('');
+
+  const loadData = () => getFDRById(id).then(res => setData(res.data));
 
   useEffect(() => {
-    getFDRById(id).then(res => setData(res.data)).finally(() => setLoading(false));
+    loadData().finally(() => setLoading(false));
   }, [id]);
+
+  const handleVerifySubmit = async (e) => {
+    e.preventDefault();
+    if (!verifyForm.verification_status) return;
+    setVerifyLoading(true);
+    setVerifyError('');
+    try {
+      await submitBankVerification(id, verifyForm);
+      setShowVerifyForm(false);
+      setVerifyForm({
+        verification_status: '', verified_amount: '', verified_bank_name: '',
+        verified_branch: '', verified_maturity_date: '', verified_deposit_date: '',
+        verified_fdr_number: '', verification_reference: '', verification_method: 'manual',
+        discrepancies: '',
+      });
+      loadData();
+    } catch (err) {
+      setVerifyError(err.response?.data?.message || 'Verification failed.');
+    } finally {
+      setVerifyLoading(false);
+    }
+  };
+
+  const prefillFromFDR = () => {
+    if (!data?.fdr) return;
+    const f = data.fdr;
+    setVerifyForm(prev => ({
+      ...prev,
+      verified_amount: f.deposit_amount || '',
+      verified_bank_name: f.bank_name || '',
+      verified_branch: f.branch_name || '',
+      verified_maturity_date: f.maturity_date ? f.maturity_date.split('T')[0] : '',
+      verified_deposit_date: f.deposit_date ? f.deposit_date.split('T')[0] : '',
+      verified_fdr_number: f.fdr_number || '',
+    }));
+  };
 
   if (loading) return <div className="flex justify-center items-center h-screen text-gray-500">Loading...</div>;
   if (!data) return <div className="text-center py-12 text-gray-500">FDR not found.</div>;
 
-  const { fdr, history } = data;
+  const { fdr, history, verifications = [], releaseRequests = [] } = data;
+  const isAdmin = ADMIN_ROLES.includes(user.role);
   const currentStepIdx = fdr.status === 'rejected' ? -1 : statusSteps.indexOf(fdr.status);
 
   return (
@@ -123,6 +180,221 @@ export default function FDRDetail() {
             </div>
           )}
         </div>
+
+        {/* Bank Verification Section */}
+        <div className="bg-white rounded-xl border shadow-sm p-6 mb-5">
+          <div className="flex items-center justify-between mb-4">
+            <p className="text-sm font-semibold text-gray-600">Bank Verification</p>
+            {isAdmin && !showVerifyForm && (
+              <button onClick={() => { setShowVerifyForm(true); setVerifyError(''); }}
+                className="text-xs bg-blue-900 text-white px-4 py-1.5 rounded-lg hover:bg-blue-800 transition font-medium">
+                + Add Verification
+              </button>
+            )}
+          </div>
+
+          {showVerifyForm && (
+            <form onSubmit={handleVerifySubmit} className="bg-gray-50 border rounded-xl p-5 mb-5">
+              <div className="flex items-center justify-between mb-4">
+                <p className="text-sm font-semibold text-gray-700">New Bank Verification</p>
+                <button type="button" onClick={prefillFromFDR}
+                  className="text-xs text-blue-700 border border-blue-200 px-3 py-1 rounded-lg hover:bg-blue-50 transition">
+                  Pre-fill from FDR
+                </button>
+              </div>
+              {verifyError && <div className="bg-red-50 text-red-600 text-sm p-3 rounded-lg mb-4">{verifyError}</div>}
+              <div className="grid grid-cols-2 gap-4 text-sm">
+                <div className="col-span-2">
+                  <label className="block text-xs font-medium text-gray-600 mb-1">Verification Status *</label>
+                  <select required value={verifyForm.verification_status}
+                    onChange={e => setVerifyForm(p => ({ ...p, verification_status: e.target.value }))}
+                    className="w-full border border-gray-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500">
+                    <option value="">Select status</option>
+                    <option value="verified">Verified — All details match</option>
+                    <option value="mismatch">Mismatch — Discrepancies found</option>
+                    <option value="failed">Failed — Could not verify</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-gray-600 mb-1">Verified FDR Number</label>
+                  <input value={verifyForm.verified_fdr_number}
+                    onChange={e => setVerifyForm(p => ({ ...p, verified_fdr_number: e.target.value }))}
+                    className="w-full border border-gray-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    placeholder={fdr.fdr_number} />
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-gray-600 mb-1">Verified Amount (₹)</label>
+                  <input type="number" value={verifyForm.verified_amount}
+                    onChange={e => setVerifyForm(p => ({ ...p, verified_amount: e.target.value }))}
+                    className="w-full border border-gray-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    placeholder={fdr.deposit_amount} />
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-gray-600 mb-1">Verified Bank Name</label>
+                  <input value={verifyForm.verified_bank_name}
+                    onChange={e => setVerifyForm(p => ({ ...p, verified_bank_name: e.target.value }))}
+                    className="w-full border border-gray-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    placeholder={fdr.bank_name} />
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-gray-600 mb-1">Verified Branch</label>
+                  <input value={verifyForm.verified_branch}
+                    onChange={e => setVerifyForm(p => ({ ...p, verified_branch: e.target.value }))}
+                    className="w-full border border-gray-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    placeholder={fdr.branch_name || ''} />
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-gray-600 mb-1">Verified Deposit Date</label>
+                  <input type="date" value={verifyForm.verified_deposit_date}
+                    onChange={e => setVerifyForm(p => ({ ...p, verified_deposit_date: e.target.value }))}
+                    className="w-full border border-gray-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500" />
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-gray-600 mb-1">Verified Maturity Date</label>
+                  <input type="date" value={verifyForm.verified_maturity_date}
+                    onChange={e => setVerifyForm(p => ({ ...p, verified_maturity_date: e.target.value }))}
+                    className="w-full border border-gray-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500" />
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-gray-600 mb-1">Verification Method</label>
+                  <select value={verifyForm.verification_method}
+                    onChange={e => setVerifyForm(p => ({ ...p, verification_method: e.target.value }))}
+                    className="w-full border border-gray-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500">
+                    <option value="manual">Manual verification</option>
+                    <option value="bank_portal">Bank portal</option>
+                    <option value="bank_letter">Bank confirmation letter</option>
+                    <option value="phone">Phone verification</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-gray-600 mb-1">Reference Number</label>
+                  <input value={verifyForm.verification_reference}
+                    onChange={e => setVerifyForm(p => ({ ...p, verification_reference: e.target.value }))}
+                    className="w-full border border-gray-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    placeholder="Bank ref / confirmation ID" />
+                </div>
+                {(verifyForm.verification_status === 'mismatch' || verifyForm.verification_status === 'failed') && (
+                  <div className="col-span-2">
+                    <label className="block text-xs font-medium text-gray-600 mb-1">Discrepancies / Notes *</label>
+                    <textarea value={verifyForm.discrepancies}
+                      onChange={e => setVerifyForm(p => ({ ...p, discrepancies: e.target.value }))}
+                      rows={3} className="w-full border border-gray-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-red-400"
+                      placeholder="Describe the discrepancies found..." />
+                  </div>
+                )}
+              </div>
+              <div className="flex gap-3 mt-4">
+                <button type="submit" disabled={verifyLoading || !verifyForm.verification_status}
+                  className="bg-blue-900 text-white px-5 py-2 rounded-lg font-semibold hover:bg-blue-800 transition disabled:opacity-50 text-sm">
+                  {verifyLoading ? 'Submitting...' : 'Submit Verification'}
+                </button>
+                <button type="button" onClick={() => setShowVerifyForm(false)}
+                  className="border border-gray-300 text-gray-600 px-5 py-2 rounded-lg font-semibold hover:bg-gray-50 transition text-sm">
+                  Cancel
+                </button>
+              </div>
+            </form>
+          )}
+
+          {verifications.length === 0 ? (
+            <p className="text-sm text-gray-400">No bank verifications recorded yet.</p>
+          ) : (
+            <div className="space-y-4">
+              {verifications.map(v => {
+                const fields = [
+                  { label: 'FDR Number', submitted: fdr.fdr_number, verified: v.verified_fdr_number },
+                  { label: 'Amount', submitted: `₹${parseFloat(fdr.deposit_amount).toLocaleString()}`, verified: v.verified_amount ? `₹${parseFloat(v.verified_amount).toLocaleString()}` : null, rawSubmitted: parseFloat(fdr.deposit_amount), rawVerified: v.verified_amount ? parseFloat(v.verified_amount) : null },
+                  { label: 'Bank', submitted: fdr.bank_name, verified: v.verified_bank_name },
+                  { label: 'Branch', submitted: fdr.branch_name, verified: v.verified_branch },
+                  { label: 'Deposit Date', submitted: fdr.deposit_date?.split('T')[0], verified: v.verified_deposit_date?.split('T')[0] },
+                  { label: 'Maturity Date', submitted: fdr.maturity_date?.split('T')[0], verified: v.verified_maturity_date?.split('T')[0] },
+                ];
+                return (
+                  <div key={v.id} className={`border rounded-xl p-4 ${v.verification_status === 'verified' ? 'border-green-200 bg-green-50' : v.verification_status === 'mismatch' ? 'border-red-200 bg-red-50' : 'border-yellow-200 bg-yellow-50'}`}>
+                    <div className="flex items-center justify-between mb-3">
+                      <div className="flex items-center gap-2">
+                        <span className={`text-xs font-semibold px-2 py-0.5 rounded-full ${verificationStatusColor[v.verification_status] || 'bg-gray-100 text-gray-600'}`}>
+                          {v.verification_status}
+                        </span>
+                        <span className="text-xs text-gray-500">by {v.verified_by_name}</span>
+                        <span className="text-xs text-gray-400">{new Date(v.verified_at || v.created_at).toLocaleString()}</span>
+                      </div>
+                      {v.verification_method && (
+                        <span className="text-xs bg-gray-100 text-gray-600 px-2 py-0.5 rounded-full">
+                          {v.verification_method.replace('_', ' ')}
+                        </span>
+                      )}
+                    </div>
+
+                    <div className="grid grid-cols-3 gap-2 text-xs">
+                      <div className="font-semibold text-gray-500 pb-1">Field</div>
+                      <div className="font-semibold text-gray-500 pb-1">Institution Submitted</div>
+                      <div className="font-semibold text-gray-500 pb-1">Bank Verified</div>
+                      {fields.map(f => {
+                        if (!f.verified) return null;
+                        const match = f.rawSubmitted !== undefined
+                          ? f.rawSubmitted === f.rawVerified
+                          : f.submitted?.toLowerCase() === f.verified?.toLowerCase();
+                        return [
+                          <div key={f.label + '-l'} className="text-gray-600 py-1 border-t border-gray-200">{f.label}</div>,
+                          <div key={f.label + '-s'} className="text-gray-700 py-1 border-t border-gray-200">{f.submitted || '—'}</div>,
+                          <div key={f.label + '-v'} className={`py-1 border-t border-gray-200 font-medium ${match ? 'text-green-700' : 'text-red-600'}`}>
+                            {f.verified} {match ? '✓' : '✗'}
+                          </div>,
+                        ];
+                      })}
+                    </div>
+
+                    {v.discrepancies && (
+                      <div className="mt-3 pt-3 border-t border-red-200">
+                        <p className="text-xs font-semibold text-red-700">Discrepancies:</p>
+                        <p className="text-xs text-red-600 mt-1">{v.discrepancies}</p>
+                      </div>
+                    )}
+                    {v.verification_reference && (
+                      <p className="text-xs text-gray-500 mt-2">Ref: {v.verification_reference}</p>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+
+        {/* Release Requests Section */}
+        {releaseRequests.length > 0 && (
+          <div className="bg-white rounded-xl border shadow-sm p-6 mb-5">
+            <p className="text-sm font-semibold text-gray-600 mb-4">Release / Refund Requests</p>
+            <div className="space-y-3">
+              {releaseRequests.map(rr => (
+                <div key={rr.id} className={`border rounded-xl p-4 ${rr.status === 'approved' ? 'border-green-200 bg-green-50' : rr.status === 'rejected' ? 'border-red-200 bg-red-50' : 'border-yellow-200 bg-yellow-50'}`}>
+                  <div className="flex items-center gap-2 mb-2">
+                    <span className={`text-xs font-semibold px-2 py-0.5 rounded-full
+                      ${rr.status === 'approved' ? 'bg-green-100 text-green-700' : rr.status === 'rejected' ? 'bg-red-100 text-red-700' : 'bg-yellow-100 text-yellow-700'}`}>
+                      {rr.status.replace('_', ' ')}
+                    </span>
+                    <span className="text-xs bg-purple-100 text-purple-700 px-2 py-0.5 rounded-full font-medium">{rr.request_type}</span>
+                    <span className="text-xs text-gray-400">{new Date(rr.created_at).toLocaleString()}</span>
+                  </div>
+                  <p className="text-sm text-gray-700">{rr.reason}</p>
+                  {rr.admin_remarks && (
+                    <p className="text-sm text-gray-500 mt-1 italic">Admin: "{rr.admin_remarks}"</p>
+                  )}
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* Release Request Button for Institution */}
+        {user.role === 'institution' && fdr.status === 'approved' && releaseRequests.every(rr => rr.status === 'rejected') && (
+          <div className="mb-5">
+            <Link to={`/release-request/${fdr.id}`}
+              className="inline-block text-sm bg-purple-600 text-white px-5 py-2.5 rounded-lg hover:bg-purple-700 transition font-semibold">
+              Request Release / Refund
+            </Link>
+          </div>
+        )}
 
         <div className="bg-white rounded-xl border shadow-sm p-6">
           <p className="text-sm font-semibold text-gray-600 mb-4">Activity Timeline</p>

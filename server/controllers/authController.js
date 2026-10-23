@@ -1,6 +1,7 @@
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const pool = require('../config/db');
+const { logAuditEvent } = require('../middleware/auditLogger');
 
 const register = async (req, res) => {
   const { name, email, password, role, aicte_id, institution_name, address, region, contact_person, phone } = req.body;
@@ -22,6 +23,8 @@ const register = async (req, res) => {
         [user.id, aicte_id, institution_name, address, region, contact_person, phone]
       );
     }
+
+    await logAuditEvent(user.id, 'user_registered', 'user', user.id, { role, email }, req.ip);
 
     res.status(201).json({ message: 'Registered successfully.' });
   } catch (err) {
@@ -52,6 +55,8 @@ const login = async (req, res) => {
       process.env.JWT_SECRET,
       { expiresIn: '24h' }
     );
+
+    await logAuditEvent(user.id, 'user_login', 'user', user.id, { email }, req.ip);
 
     res.json({
       token,

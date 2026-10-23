@@ -18,7 +18,8 @@ const getAllFDRs = async (req, res) => {
   try {
     let query = `
       SELECT f.*, i.institution_name, i.aicte_id, i.region, i.contact_person, i.phone,
-             ${VALIDITY_SQL} as validity_status
+             ${VALIDITY_SQL} as validity_status,
+             (SELECT bv.verification_status FROM bank_verifications bv WHERE bv.fdr_id = f.id ORDER BY bv.created_at DESC LIMIT 1) as bank_verification_status
       FROM fdr_submissions f
       JOIN institutions i ON f.institution_id = i.id
       WHERE 1=1
@@ -39,6 +40,8 @@ const getAllFDRs = async (req, res) => {
       query += ` AND f.maturity_date < CURRENT_DATE AND f.status = 'approved'`;
     } else if (validity === 'flagged') {
       query += ` AND f.is_flagged = TRUE`;
+    } else if (validity === 'unverified') {
+      query += ` AND NOT EXISTS (SELECT 1 FROM bank_verifications bv WHERE bv.fdr_id = f.id AND bv.verification_status = 'verified')`;
     }
 
     query += ' ORDER BY f.submitted_at DESC';
@@ -101,6 +104,8 @@ const updateFDRStatus = async (req, res) => {
       );
     }
 
+    await req.audit('fdr_status_update', 'fdr', parseInt(id), { from: fdr.status, to: status, remarks });
+
     res.json({ message: `Status updated to '${status}'.` });
   } catch (err) {
     console.error(err);
@@ -127,6 +132,9 @@ const flagFDR = async (req, res) => {
         [inst.rows[0].id, `Your FDR ${fdr.rows[0].submission_id} has been flagged for discrepancy: ${flag_reason}`, id]
       );
     }
+
+    await req.audit('fdr_flagged', 'fdr', parseInt(id), { flag_reason });
+
     res.json({ message: 'FDR flagged.' });
   } catch (err) {
     res.status(500).json({ message: 'Server error.' });
@@ -137,6 +145,7 @@ const unflagFDR = async (req, res) => {
   const { id } = req.params;
   try {
     await pool.query('UPDATE fdr_submissions SET is_flagged=FALSE, flag_reason=NULL, updated_at=NOW() WHERE id=$1', [id]);
+    await req.audit('fdr_unflagged', 'fdr', parseInt(id), {});
     res.json({ message: 'Flag removed.' });
   } catch (err) {
     res.status(500).json({ message: 'Server error.' });
@@ -201,12 +210,24 @@ const getDashboardStats = async (req, res) => {
       ORDER BY f.submitted_at ASC LIMIT 10
     `);
 
+    const pendingReleaseRequests = await pool.query(`
+      SELECT rr.id, rr.request_type, rr.status, rr.created_at,
+             f.submission_id, f.deposit_amount,
+             i.institution_name
+      FROM release_requests rr
+      JOIN fdr_submissions f ON rr.fdr_id = f.id
+      JOIN institutions i ON rr.institution_id = i.id
+      WHERE rr.status IN ('pending', 'under_review')
+      ORDER BY rr.created_at ASC LIMIT 5
+    `);
+
     res.json({
       stats: stats.rows[0],
       recentActivity: recentActivity.rows,
       expiringFDRs: expiringFDRs.rows,
       maturedFDRs: maturedFDRs.rows,
       pendingVerification: pendingVerification.rows,
+      pendingReleaseRequests: pendingReleaseRequests.rows,
     });
   } catch (err) {
     console.error(err);
@@ -255,7 +276,28 @@ const getReports = async (req, res) => {
       ORDER BY f.submitted_at DESC
     `);
 
-    res.json({ institutionWise: institutionWise.rows, upcomingMaturity: upcomingMaturity.rows, renewalHistory: renewalHistory.rows });
+    const missingDocuments = await pool.query(`
+      SELECT f.id, f.submission_id, f.fdr_number, f.deposit_amount, f.status,
+             i.institution_name, i.aicte_id,
+             CASE WHEN f.document_url IS NULL THEN TRUE ELSE FALSE END as missing_fdr_doc,
+             CASE WHEN NOT EXISTS (
+               SELECT 1 FROM bank_verifications bv WHERE bv.fdr_id = f.id AND bv.verification_status = 'verified'
+             ) THEN TRUE ELSE FALSE END as missing_bank_verification
+      FROM fdr_submissions f
+      JOIN institutions i ON f.institution_id = i.id
+      WHERE f.document_url IS NULL
+         OR NOT EXISTS (
+           SELECT 1 FROM bank_verifications bv WHERE bv.fdr_id = f.id AND bv.verification_status = 'verified'
+         )
+      ORDER BY f.submitted_at DESC
+    `);
+
+    res.json({
+      institutionWise: institutionWise.rows,
+      upcomingMaturity: upcomingMaturity.rows,
+      renewalHistory: renewalHistory.rows,
+      missingDocuments: missingDocuments.rows,
+    });
   } catch (err) {
     res.status(500).json({ message: 'Server error.' });
   }

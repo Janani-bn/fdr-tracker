@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { getAdminReports } from '../api';
 import { useAuth } from '../context/AuthContext';
-import { Navigate } from 'react-router-dom';
+import { Navigate, Link } from 'react-router-dom';
 
 export default function Reports() {
   const { user } = useAuth();
@@ -17,12 +17,13 @@ export default function Reports() {
 
   if (loading) return <div className="flex justify-center items-center h-96 text-gray-400">Loading reports...</div>;
 
-  const { institutionWise, upcomingMaturity, renewalHistory } = data || {};
+  const { institutionWise, upcomingMaturity, renewalHistory, missingDocuments } = data || {};
 
   const tabs = [
     { key: 'institution', label: 'Institution-wise' },
     { key: 'maturity', label: 'Upcoming Maturity' },
     { key: 'renewal', label: 'Renewal History' },
+    { key: 'missing', label: 'Missing Documents' },
   ];
 
   return (
@@ -140,6 +141,62 @@ export default function Reports() {
                 ))}
                 {!renewalHistory?.length && (
                   <tr><td colSpan={7} className="text-center py-8 text-gray-400">No renewal submissions yet</td></tr>
+                )}
+              </tbody>
+            </table>
+          </div>
+        )}
+
+        {tab === 'missing' && (
+          <div className="bg-white rounded-xl border shadow-sm overflow-hidden">
+            <div className="p-4 border-b bg-red-50">
+              <p className="text-sm font-semibold text-red-700">
+                FDRs with missing documents or pending bank verification — {missingDocuments?.length || 0} records require attention
+              </p>
+            </div>
+            <table className="w-full text-sm">
+              <thead className="bg-gray-50">
+                <tr>
+                  {['Institution', 'AICTE ID', 'Submission ID', 'FDR Number', 'Amount', 'Status', 'Missing Items'].map(h => (
+                    <th key={h} className="text-left px-4 py-3 text-xs font-semibold text-gray-500 uppercase whitespace-nowrap">{h}</th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {missingDocuments?.map((r, i) => (
+                  <tr key={i} className="border-t hover:bg-gray-50">
+                    <td className="px-4 py-3 font-medium text-gray-800">{r.institution_name}</td>
+                    <td className="px-4 py-3 text-gray-500">{r.aicte_id}</td>
+                    <td className="px-4 py-3">
+                      <Link to={`/fdr/${r.id}`} className="text-blue-600 hover:underline">{r.submission_id}</Link>
+                    </td>
+                    <td className="px-4 py-3">{r.fdr_number}</td>
+                    <td className="px-4 py-3 font-medium">₹{parseFloat(r.deposit_amount).toLocaleString()}</td>
+                    <td className="px-4 py-3">
+                      <span className={`px-2 py-0.5 rounded-full text-xs font-semibold
+                        ${r.status === 'approved' ? 'bg-green-100 text-green-700' :
+                          r.status === 'rejected' ? 'bg-red-100 text-red-700' : 'bg-yellow-100 text-yellow-700'}`}>
+                        {r.status.replace('_', ' ')}
+                      </span>
+                    </td>
+                    <td className="px-4 py-3">
+                      <div className="flex flex-col gap-1">
+                        {r.missing_fdr_doc && (
+                          <span className="text-xs bg-red-100 text-red-700 px-2 py-0.5 rounded-full font-medium inline-block w-fit">
+                            No FDR document
+                          </span>
+                        )}
+                        {r.missing_bank_verification && (
+                          <span className="text-xs bg-orange-100 text-orange-700 px-2 py-0.5 rounded-full font-medium inline-block w-fit">
+                            No bank verification
+                          </span>
+                        )}
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+                {!missingDocuments?.length && (
+                  <tr><td colSpan={7} className="text-center py-8 text-gray-400">All FDRs have complete documentation</td></tr>
                 )}
               </tbody>
             </table>

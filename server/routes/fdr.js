@@ -3,7 +3,7 @@ const router = express.Router();
 const multer = require('multer');
 const path = require('path');
 const { verifyToken, requireRole } = require('../middleware/auth');
-const { submitFDR, getMyFDRs, getFDRById, getNotifications, markNotificationsRead } = require('../controllers/fdrController');
+const { submitFDR, getMyFDRs, getFDRById, downloadDocument, getNotifications, markNotificationsRead } = require('../controllers/fdrController');
 
 const storage = multer.diskStorage({
   destination: (req, file, cb) => cb(null, 'uploads/'),
@@ -26,6 +26,7 @@ router.post('/submit', verifyToken, requireRole('institution'), upload.single('d
 router.get('/my', verifyToken, requireRole('institution'), getMyFDRs);
 router.get('/notifications', verifyToken, getNotifications);
 router.patch('/notifications/read', verifyToken, markNotificationsRead);
+router.get('/:id/document', verifyToken, downloadDocument);
 router.get('/:id', verifyToken, getFDRById);
 
 module.exports = router;
