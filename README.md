@@ -66,8 +66,13 @@ A centralized Security Deposit / Fixed Deposit Receipt (FDR) Management Portal f
 
 ```
 fdr-portal/
-├── client/                        # React frontend
+├── client/                            # React frontend (port 3001)
+│   ├── vite.config.js
+│   ├── tailwind.config.js
+│   ├── postcss.config.js
 │   └── src/
+│       ├── main.jsx                   # App entry point
+│       ├── App.jsx                    # Routes and layout
 │       ├── pages/
 │       │   ├── Login.jsx
 │       │   ├── Register.jsx
@@ -88,7 +93,10 @@ fdr-portal/
 │       ├── context/AuthContext.jsx
 │       ├── api/index.js
 │       └── utils/exportCsv.js
-└── server/                        # Node/Express backend (port 5001)
+└── server/                            # Node/Express backend (port 5001)
+    ├── server.js                      # App entry point
+    ├── config/
+    │   └── db.js                      # PostgreSQL connection pool
     ├── controllers/
     │   ├── authController.js
     │   ├── fdrController.js
@@ -114,6 +122,7 @@ fdr-portal/
     ├── utils/
     │   └── encryption.js              # AES-256-GCM encrypt/decrypt
     ├── schema.sql                     # Initial database schema
+    ├── migration.sql                  # Adds renewal and flagging columns
     ├── migration_v2.sql               # Audit logs, release requests, bank verifications, alert configs
     └── migration_v3.sql               # Scrutiny observations
 ```
@@ -123,7 +132,7 @@ fdr-portal/
 ## Setup Instructions
 
 ### Prerequisites
-- Node.js v18+
+- Node.js v16+
 - PostgreSQL
 
 ### 1. Database Setup
@@ -131,9 +140,12 @@ fdr-portal/
 ```bash
 createdb fdr_portal
 psql fdr_portal < server/schema.sql
+psql fdr_portal < server/migration.sql
 psql fdr_portal < server/migration_v2.sql
 psql fdr_portal < server/migration_v3.sql
 ```
+
+> Migrations must be run in order. `schema.sql` creates the base tables, `migration.sql` adds renewal and flagging columns, `migration_v2.sql` adds audit logs, release requests, bank verifications and alert configs, `migration_v3.sql` adds scrutiny observations.
 
 ### 2. Backend Setup
 
@@ -152,9 +164,19 @@ DB_USER=your_postgres_username
 DB_PASSWORD=your_postgres_password
 JWT_SECRET=your_secret_key
 ENCRYPTION_KEY=your_encryption_key_for_sensitive_data
+
+# Email notifications (optional — logs to console if not set)
+EMAIL_HOST=
+EMAIL_PORT=587
+EMAIL_SECURE=false
+EMAIL_USER=
+EMAIL_PASS=
+EMAIL_FROM=noreply@aicte-fdr.gov.in
 ```
 
 > **Note:** `ENCRYPTION_KEY` is optional. If not set, sensitive fields are stored in plaintext with a console warning. Once set, new FDR submissions will have fields encrypted. Existing unencrypted data continues to work.
+>
+> **Note:** Email settings are optional. If not configured, all email notifications are logged to the console instead of being sent.
 
 ```bash
 npm install
@@ -171,7 +193,7 @@ npm install
 npm run dev
 ```
 
-Frontend runs at `http://localhost:5173`
+Frontend runs at `http://localhost:3001`
 
 ### 4. Create Users
 
@@ -247,6 +269,11 @@ curl -X POST http://localhost:5001/api/auth/register \
 | PATCH | `/alert-configs/:id` | Update alert config |
 | DELETE | `/alert-configs/:id` | Delete alert config |
 | POST | `/trigger-scan` | Trigger maturity scan manually |
+
+### Health
+| Method | Endpoint | Description |
+|--------|----------|-------------|
+| GET | `/api/health` | Server health check |
 
 ### Release (`/api/release`)
 | Method | Endpoint | Description |
