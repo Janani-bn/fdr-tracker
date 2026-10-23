@@ -27,3 +27,8 @@ export const reviewReleaseRequest = (id, data) => axios.patch(`/api/admin/releas
 
 export const getAuditLogs = (params) => axios.get('/api/admin/audit-logs', { params });
 export const triggerMaturityScan = () => axios.post('/api/admin/trigger-scan');
+
+export const getAlertConfigs = () => axios.get('/api/admin/alert-configs');
+export const createAlertConfig = (data) => axios.post('/api/admin/alert-configs', data);
+export const updateAlertConfig = (id, data) => axios.patch(`/api/admin/alert-configs/${id}`, data);
+export const deleteAlertConfig = (id) => axios.delete(`/api/admin/alert-configs/${id}`);

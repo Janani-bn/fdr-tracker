@@ -3,6 +3,8 @@ import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { getNotifications, markNotificationsRead } from '../api';
 
+const ADMIN_ROLES = ['aicte_admin', 'verifier', 'approver', 'super_admin'];
+
 export default function Navbar() {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
@@ -38,11 +40,18 @@ export default function Navbar() {
       {user && (
         <div className="flex items-center gap-4">
           <Link
-            to={user.role === 'aicte_admin' ? '/admin' : '/dashboard'}
+            to={ADMIN_ROLES.includes(user.role) ? '/admin' : '/dashboard'}
             className="text-sm hover:text-blue-200 transition"
           >
-            {user.role === 'aicte_admin' ? 'Admin Dashboard' : 'My FDRs'}
+            {ADMIN_ROLES.includes(user.role) ? 'Dashboard' : 'My FDRs'}
           </Link>
+          {ADMIN_ROLES.includes(user.role) && (
+            <>
+              <Link to="/admin/release-requests" className="text-sm hover:text-blue-200 transition">Releases</Link>
+              <Link to="/admin/audit-log" className="text-sm hover:text-blue-200 transition">Audit Log</Link>
+              <Link to="/admin/alert-settings" className="text-sm hover:text-blue-200 transition">Alerts</Link>
+            </>
+          )}
 
           <div className="relative">
             <button onClick={toggleNotif} className="relative p-1">

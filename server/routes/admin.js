@@ -5,6 +5,7 @@ const { getAllFDRs, updateFDRStatus, flagFDR, unflagFDR, getDashboardStats, getR
 const { submitVerification, getVerification } = require('../controllers/bankVerificationController');
 const { getAllReleaseRequests, reviewReleaseRequest } = require('../controllers/releaseController');
 const { getAuditLogs } = require('../controllers/auditController');
+const { getAlertConfigs, createAlertConfig, updateAlertConfig, deleteAlertConfig } = require('../controllers/alertConfigController');
 const { scanMaturityDates } = require('../services/scheduler');
 
 router.get('/fdrs', verifyToken, requireRole(...ADMIN_ROLES), getAllFDRs);
@@ -21,6 +22,11 @@ router.get('/release-requests', verifyToken, requireRole('aicte_admin', 'approve
 router.patch('/release-requests/:id', verifyToken, requireRole('aicte_admin', 'approver', 'super_admin'), reviewReleaseRequest);
 
 router.get('/audit-logs', verifyToken, requireRole('super_admin', 'aicte_admin'), getAuditLogs);
+
+router.get('/alert-configs', verifyToken, requireRole('super_admin', 'aicte_admin'), getAlertConfigs);
+router.post('/alert-configs', verifyToken, requireRole('super_admin'), createAlertConfig);
+router.patch('/alert-configs/:id', verifyToken, requireRole('super_admin'), updateAlertConfig);
+router.delete('/alert-configs/:id', verifyToken, requireRole('super_admin'), deleteAlertConfig);
 
 router.post('/trigger-scan', verifyToken, requireRole('super_admin'), async (req, res) => {
   try {

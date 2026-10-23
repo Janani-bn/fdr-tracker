@@ -12,6 +12,7 @@ import Reports from './pages/Reports';
 import ReleaseRequest from './pages/ReleaseRequest';
 import ReleaseRequestsAdmin from './pages/ReleaseRequestsAdmin';
 import AuditLog from './pages/AuditLog';
+import AlertSettings from './pages/AlertSettings';
 
 const ADMIN_ROLES = ['aicte_admin', 'verifier', 'approver', 'super_admin'];
 
@@ -54,6 +55,9 @@ export default function App() {
           } />
           <Route path="/admin/audit-log" element={
             <ProtectedRoute adminOnly><AuditLog /></ProtectedRoute>
+          } />
+          <Route path="/admin/alert-settings" element={
+            <ProtectedRoute adminOnly><AlertSettings /></ProtectedRoute>
           } />
         </Routes>
       </BrowserRouter>
