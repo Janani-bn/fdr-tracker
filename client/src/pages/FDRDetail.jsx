@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
-import { getFDRById, submitBankVerification } from '../api';
+import { getFDRById, submitBankVerification, getObservations, addObservation, deleteObservation } from '../api';
 import StatusBadge from '../components/StatusBadge';
 
 const ADMIN_ROLES = ['aicte_admin', 'verifier', 'approver', 'super_admin'];
@@ -70,6 +70,44 @@ export default function FDRDetail() {
       verified_deposit_date: f.deposit_date ? f.deposit_date.split('T')[0] : '',
       verified_fdr_number: f.fdr_number || '',
     }));
+  };
+
+  const [observations, setObservations] = useState([]);
+  const [obsText, setObsText] = useState('');
+  const [obsCategory, setObsCategory] = useState('general');
+  const [obsLoading, setObsLoading] = useState(false);
+
+  const loadObservations = () => {
+    if (ADMIN_ROLES.includes(user.role)) {
+      getObservations(id).then(r => setObservations(r.data)).catch(() => {});
+    }
+  };
+
+  useEffect(() => { if (!loading && data) loadObservations(); }, [loading, data]);
+
+  const handleAddObservation = async (e) => {
+    e.preventDefault();
+    if (!obsText.trim()) return;
+    setObsLoading(true);
+    try {
+      await addObservation(id, { observation: obsText, category: obsCategory });
+      setObsText('');
+      setObsCategory('general');
+      loadObservations();
+    } catch (err) {
+      alert(err.response?.data?.message || 'Failed to add observation.');
+    } finally {
+      setObsLoading(false);
+    }
+  };
+
+  const handleDeleteObs = async (obsId) => {
+    try {
+      await deleteObservation(obsId);
+      loadObservations();
+    } catch (err) {
+      alert(err.response?.data?.message || 'Failed to delete.');
+    }
   };
 
   if (loading) return <div className="flex justify-center items-center h-screen text-gray-500">Loading...</div>;
@@ -393,6 +431,67 @@ export default function FDRDetail() {
               className="inline-block text-sm bg-purple-600 text-white px-5 py-2.5 rounded-lg hover:bg-purple-700 transition font-semibold">
               Request Release / Refund
             </Link>
+          </div>
+        )}
+
+        {/* Scrutiny Observations — admin only */}
+        {isAdmin && (
+          <div className="bg-white rounded-xl border shadow-sm p-6 mb-5">
+            <p className="text-sm font-semibold text-gray-600 mb-4">Scrutiny Observations</p>
+
+            <form onSubmit={handleAddObservation} className="flex gap-3 mb-4">
+              <select value={obsCategory} onChange={e => setObsCategory(e.target.value)}
+                className="border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
+                <option value="general">General</option>
+                <option value="document_issue">Document Issue</option>
+                <option value="amount_discrepancy">Amount Discrepancy</option>
+                <option value="compliance">Compliance</option>
+                <option value="follow_up">Follow-up Required</option>
+              </select>
+              <input value={obsText} onChange={e => setObsText(e.target.value)}
+                className="flex-1 border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+                placeholder="Add an observation or note..." />
+              <button type="submit" disabled={obsLoading || !obsText.trim()}
+                className="bg-blue-900 text-white px-4 py-2 rounded-lg text-sm font-semibold hover:bg-blue-800 transition disabled:opacity-50">
+                {obsLoading ? '...' : 'Add'}
+              </button>
+            </form>
+
+            {observations.length === 0 ? (
+              <p className="text-sm text-gray-400">No observations recorded yet.</p>
+            ) : (
+              <div className="space-y-3">
+                {observations.map(o => {
+                  const catColors = {
+                    general: 'bg-gray-100 text-gray-600',
+                    document_issue: 'bg-red-100 text-red-700',
+                    amount_discrepancy: 'bg-orange-100 text-orange-700',
+                    compliance: 'bg-purple-100 text-purple-700',
+                    follow_up: 'bg-blue-100 text-blue-700',
+                  };
+                  return (
+                    <div key={o.id} className="flex items-start justify-between gap-3 p-3 rounded-lg border bg-gray-50">
+                      <div className="flex-1">
+                        <div className="flex items-center gap-2 mb-1">
+                          <span className={`text-xs font-semibold px-2 py-0.5 rounded-full ${catColors[o.category] || catColors.general}`}>
+                            {(o.category || 'general').replace('_', ' ')}
+                          </span>
+                          <span className="text-xs text-gray-500">{o.author_name}</span>
+                          <span className="text-xs text-gray-400">{new Date(o.created_at).toLocaleString()}</span>
+                        </div>
+                        <p className="text-sm text-gray-700">{o.observation}</p>
+                      </div>
+                      {o.user_id === user.id && (
+                        <button onClick={() => handleDeleteObs(o.id)}
+                          className="text-xs text-red-500 hover:text-red-700 transition mt-1">
+                          Delete
+                        </button>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            )}
           </div>
         )}
 

@@ -6,6 +6,7 @@ const { submitVerification, getVerification } = require('../controllers/bankVeri
 const { getAllReleaseRequests, reviewReleaseRequest } = require('../controllers/releaseController');
 const { getAuditLogs } = require('../controllers/auditController');
 const { getAlertConfigs, createAlertConfig, updateAlertConfig, deleteAlertConfig } = require('../controllers/alertConfigController');
+const { getObservations, addObservation, deleteObservation } = require('../controllers/scrutinyController');
 const { scanMaturityDates } = require('../services/scheduler');
 
 router.get('/fdrs', verifyToken, requireRole(...ADMIN_ROLES), getAllFDRs);
@@ -27,6 +28,10 @@ router.get('/alert-configs', verifyToken, requireRole('super_admin', 'aicte_admi
 router.post('/alert-configs', verifyToken, requireRole('super_admin'), createAlertConfig);
 router.patch('/alert-configs/:id', verifyToken, requireRole('super_admin'), updateAlertConfig);
 router.delete('/alert-configs/:id', verifyToken, requireRole('super_admin'), deleteAlertConfig);
+
+router.get('/fdrs/:fdr_id/observations', verifyToken, requireRole(...ADMIN_ROLES), getObservations);
+router.post('/fdrs/:fdr_id/observations', verifyToken, requireRole(...ADMIN_ROLES), addObservation);
+router.delete('/observations/:id', verifyToken, requireRole(...ADMIN_ROLES), deleteObservation);
 
 router.post('/trigger-scan', verifyToken, requireRole('super_admin'), async (req, res) => {
   try {
