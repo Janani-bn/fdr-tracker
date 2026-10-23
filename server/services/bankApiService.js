@@ -1,4 +1,7 @@
 const pool = require('../config/db');
+const { decryptFields } = require('../utils/encryption');
+
+const SENSITIVE_FIELDS = ['fdr_number', 'bank_name', 'branch_name', 'document_url', 'document_name'];
 
 const simulateBankResponse = (fdr) => {
   const rand = Math.random();
@@ -46,7 +49,7 @@ const verifyViaBank = async (fdrId, userId) => {
   const fdrResult = await pool.query('SELECT * FROM fdr_submissions WHERE id = $1', [fdrId]);
   if (fdrResult.rows.length === 0) throw new Error('FDR not found.');
 
-  const fdr = fdrResult.rows[0];
+  const fdr = decryptFields(fdrResult.rows[0], SENSITIVE_FIELDS);
   const bankResponse = simulateBankResponse(fdr);
 
   const result = await pool.query(

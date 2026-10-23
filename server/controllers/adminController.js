@@ -1,4 +1,7 @@
 const pool = require('../config/db');
+const { decryptRows } = require('../utils/encryption');
+
+const SENSITIVE_FIELDS = ['fdr_number', 'bank_name', 'branch_name', 'document_url', 'document_name'];
 
 const VALIDITY_SQL = `
   CASE
@@ -46,7 +49,7 @@ const getAllFDRs = async (req, res) => {
 
     query += ' ORDER BY f.submitted_at DESC';
     const result = await pool.query(query, params);
-    res.json(result.rows);
+    res.json(decryptRows(result.rows, SENSITIVE_FIELDS));
   } catch (err) {
     console.error(err);
     res.status(500).json({ message: 'Server error.' });
@@ -294,9 +297,9 @@ const getReports = async (req, res) => {
 
     res.json({
       institutionWise: institutionWise.rows,
-      upcomingMaturity: upcomingMaturity.rows,
+      upcomingMaturity: decryptRows(upcomingMaturity.rows, SENSITIVE_FIELDS),
       renewalHistory: renewalHistory.rows,
-      missingDocuments: missingDocuments.rows,
+      missingDocuments: decryptRows(missingDocuments.rows, SENSITIVE_FIELDS),
     });
   } catch (err) {
     res.status(500).json({ message: 'Server error.' });

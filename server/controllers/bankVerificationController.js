@@ -1,4 +1,7 @@
 const pool = require('../config/db');
+const { decryptFields } = require('../utils/encryption');
+
+const SENSITIVE_FIELDS = ['fdr_number', 'bank_name', 'branch_name'];
 
 const submitVerification = async (req, res) => {
   const { fdr_id } = req.params;

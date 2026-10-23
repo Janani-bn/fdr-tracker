@@ -2,6 +2,9 @@ const pool = require('../config/db');
 const { v4: uuidv4 } = require('uuid');
 const path = require('path');
 const fs = require('fs');
+const { encrypt, decryptFields, decryptRows } = require('../utils/encryption');
+
+const SENSITIVE_FIELDS = ['fdr_number', 'bank_name', 'branch_name', 'document_url', 'document_name'];
 
 const submitFDR = async (req, res) => {
   const { fdr_number, bank_name, branch_name, deposit_amount, deposit_date, maturity_date, purpose, renewal_of } = req.body;
@@ -14,11 +17,17 @@ const submitFDR = async (req, res) => {
     const document_url = req.file ? `/uploads/${req.file.filename}` : null;
     const document_name = req.file ? req.file.originalname : null;
 
+    const enc_fdr_number = encrypt(fdr_number);
+    const enc_bank_name = encrypt(bank_name);
+    const enc_branch_name = encrypt(branch_name);
+    const enc_document_url = encrypt(document_url);
+    const enc_document_name = encrypt(document_name);
+
     const result = await pool.query(
       `INSERT INTO fdr_submissions
         (institution_id, submission_id, fdr_number, bank_name, branch_name, deposit_amount, deposit_date, maturity_date, purpose, document_url, document_name, renewal_of)
        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12) RETURNING *`,
-      [institution_id, submission_id, fdr_number, bank_name, branch_name, deposit_amount, deposit_date, maturity_date || null, purpose, document_url, document_name, renewal_of || null]
+      [institution_id, submission_id, enc_fdr_number, enc_bank_name, enc_branch_name, deposit_amount, deposit_date, maturity_date || null, purpose, enc_document_url, enc_document_name, renewal_of || null]
     );
 
     const fdr = result.rows[0];
@@ -58,7 +67,7 @@ const getMyFDRs = async (req, res) => {
        ORDER BY f.submitted_at DESC`,
       [institution_id]
     );
-    res.json(result.rows);
+    res.json(decryptRows(result.rows, SENSITIVE_FIELDS));
   } catch (err) {
     res.status(500).json({ message: 'Server error.' });
   }
@@ -90,7 +99,7 @@ const getFDRById = async (req, res) => {
     );
     if (result.rows.length === 0) return res.status(404).json({ message: 'FDR not found.' });
 
-    const fdr = result.rows[0];
+    const fdr = decryptFields(result.rows[0], SENSITIVE_FIELDS);
     if (req.user.role === 'institution' && fdr.institution_id !== req.user.institution_id) {
       return res.status(403).json({ message: 'Access denied.' });
     }
@@ -139,7 +148,7 @@ const downloadDocument = async (req, res) => {
     const result = await pool.query('SELECT * FROM fdr_submissions WHERE id = $1', [id]);
     if (result.rows.length === 0) return res.status(404).json({ message: 'FDR not found.' });
 
-    const fdr = result.rows[0];
+    const fdr = decryptFields(result.rows[0], SENSITIVE_FIELDS);
     if (req.user.role === 'institution' && fdr.institution_id !== req.user.institution_id) {
       return res.status(403).json({ message: 'Access denied.' });
     }
