@@ -25,6 +25,9 @@ export default function SubmitFDR() {
     e.preventDefault();
     setError('');
     if (!file) return setError('Please upload the FDR document.');
+    if (form.maturity_date && form.deposit_date && new Date(form.maturity_date) <= new Date(form.deposit_date)) {
+      return setError('Maturity date must be after the deposit date.');
+    }
     setLoading(true);
     try {
       const formData = new FormData();

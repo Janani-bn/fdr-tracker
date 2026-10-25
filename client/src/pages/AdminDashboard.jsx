@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { useAuth } from '../context/AuthContext';
 import { getAdminDashboard, getAllFDRs, updateFDRStatus, flagFDR, unflagFDR, getRiskQueue } from '../api';
 import StatusBadge from '../components/StatusBadge';
 import { PieChart, Pie, Cell, BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, Legend } from 'recharts';
@@ -49,7 +50,10 @@ const StatusIcon = ({ type }) => {
   return icons[type] || icons.total;
 };
 
+const STATUS_UPDATE_ROLES = ['aicte_admin', 'approver', 'super_admin'];
+
 export default function AdminDashboard() {
+  const { user } = useAuth();
   const [dashData, setDashData] = useState(null);
   const [fdrs, setFdrs] = useState([]);
   const [filters, setFilters] = useState({ status: '', region: '', search: '', validity: '' });
@@ -459,7 +463,7 @@ export default function AdminDashboard() {
                               className="text-xs font-medium text-indigo-700 border border-indigo-200 px-3.5 py-1.5 rounded-lg hover:bg-indigo-50 transition-colors">
                               View Details
                             </Link>
-                            {statusOptions[fdr.status] && (
+                            {statusOptions[fdr.status] && STATUS_UPDATE_ROLES.includes(user?.role) && (
                               <button onClick={() => { setModal(fdr); setActionForm({ status: '', remarks: '', rejection_reason: '' }); }}
                                 className="text-xs font-medium bg-indigo-600 text-white px-3.5 py-1.5 rounded-lg hover:bg-indigo-700 transition-colors shadow-sm">
                                 Update Status

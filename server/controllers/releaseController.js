@@ -1,4 +1,7 @@
 const pool = require('../config/db');
+const { decryptFields } = require('../utils/encryption');
+
+const RELEASE_SENSITIVE_FIELDS = ['fdr_number', 'bank_name'];
 
 const submitReleaseRequest = async (req, res) => {
   const { fdr_id, request_type, reason, conditions_met } = req.body;
@@ -100,7 +103,7 @@ const getAllReleaseRequests = async (req, res) => {
          CASE rr.status WHEN 'pending' THEN 0 WHEN 'under_review' THEN 1 ELSE 2 END,
          rr.created_at DESC`
     );
-    res.json(result.rows);
+    res.json(result.rows.map(r => decryptFields(r, RELEASE_SENSITIVE_FIELDS)));
   } catch (err) {
     res.status(500).json({ message: 'Server error.' });
   }
@@ -117,6 +120,10 @@ const reviewReleaseRequest = async (req, res) => {
   try {
     const rr = await pool.query('SELECT * FROM release_requests WHERE id = $1', [id]);
     if (rr.rows.length === 0) return res.status(404).json({ message: 'Request not found.' });
+
+    if (['approved', 'rejected'].includes(rr.rows[0].status)) {
+      return res.status(400).json({ message: `Request has already been ${rr.rows[0].status} and cannot be modified.` });
+    }
 
     await pool.query(
       'UPDATE release_requests SET status=$1, admin_remarks=$2, reviewed_by=$3, reviewed_at=NOW() WHERE id=$4',

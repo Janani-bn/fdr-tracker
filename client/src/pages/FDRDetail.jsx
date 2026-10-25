@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
-import { getFDRById, submitBankVerification, verifyViaBankAPI, getObservations, addObservation, deleteObservation, getFDRRisk } from '../api';
+import { getFDRById, submitBankVerification, verifyViaBankAPI, getObservations, addObservation, deleteObservation, getFDRRisk, downloadDocument } from '../api';
 import StatusBadge from '../components/StatusBadge';
 
 const ADMIN_ROLES = ['aicte_admin', 'verifier', 'approver', 'super_admin'];
@@ -102,6 +102,23 @@ export default function FDRDetail() {
   const loadRisk = () => {
     if (ADMIN_ROLES.includes(user.role)) {
       getFDRRisk(id).then(r => setRiskData(r.data)).catch(() => {});
+    }
+  };
+
+  const handleDocumentDownload = async (e) => {
+    e.preventDefault();
+    try {
+      const res = await downloadDocument(id);
+      const url = window.URL.createObjectURL(new Blob([res.data]));
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = fdr?.document_name || 'fdr-document';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      window.URL.revokeObjectURL(url);
+    } catch {
+      alert('Document download failed. Please try again.');
     }
   };
 
@@ -285,16 +302,16 @@ export default function FDRDetail() {
           {fdr.document_url && (
             <div className="mt-4 pt-4 border-t">
               <p className="text-sm text-gray-400 mb-1">Uploaded Document</p>
-              <a
-                href={fdr.document_url} target="_blank" rel="noreferrer"
+              <button
+                onClick={handleDocumentDownload}
                 className="inline-flex items-center gap-2 text-blue-700 text-sm hover:underline"
               >
                 <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2}
                     d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
                 </svg>
-                {fdr.document_name || 'View Document'}
-              </a>
+                {fdr.document_name || 'Download Document'}
+              </button>
             </div>
           )}
 

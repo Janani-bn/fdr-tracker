@@ -12,6 +12,23 @@ const submitFDR = async (req, res) => {
 
   if (!institution_id) return res.status(400).json({ message: 'Institution profile not found.' });
 
+  if (!fdr_number || !bank_name || !deposit_amount || !deposit_date || !purpose) {
+    return res.status(400).json({ message: 'FDR number, bank name, deposit amount, deposit date, and purpose are required.' });
+  }
+  if (isNaN(parseFloat(deposit_amount)) || parseFloat(deposit_amount) <= 0) {
+    return res.status(400).json({ message: 'Deposit amount must be a positive number.' });
+  }
+  if (maturity_date) {
+    const dep = new Date(deposit_date);
+    const mat = new Date(maturity_date);
+    if (isNaN(dep.getTime()) || isNaN(mat.getTime())) {
+      return res.status(400).json({ message: 'Invalid date format.' });
+    }
+    if (mat <= dep) {
+      return res.status(400).json({ message: 'Maturity date must be after the deposit date.' });
+    }
+  }
+
   try {
     const submission_id = (renewal_of ? 'RNW-' : 'FDR-') + Date.now() + '-' + uuidv4().slice(0, 6).toUpperCase();
     const document_url = req.file ? `/uploads/${req.file.filename}` : null;
