@@ -4,6 +4,50 @@ A centralized Security Deposit / Fixed Deposit Receipt (FDR) Management Portal f
 
 ---
 
+## Demo Login Credentials
+
+> All demo accounts use password: **`demo123`**
+
+### AICTE Staff
+
+| Role | Email | Access |
+|------|-------|--------|
+| AICTE Admin | `admin@aicte.gov.in` | Review FDRs, verify, flag, reports, audit log, release requests |
+| Verifier | `verifier@aicte.gov.in` | View all FDRs, add bank verifications, add scrutiny observations |
+| Approver | `approver@aicte.gov.in` | Approve/reject FDR status and release requests |
+| Super Admin | `superadmin@aicte.gov.in` | Full access — includes alert settings and manual maturity scan |
+
+### Institutions
+
+| Institution | Email | FDRs |
+|------------|-------|------|
+| Vellore Institute of Technology | `vit@institution.in` | 3 FDRs — 1 matured, 1 expiring, 1 under review |
+| SRM Institute of Science and Technology | `srm@institution.in` | 3 FDRs — 1 matured (approved), 1 active, 1 submitted |
+| JNTU Hyderabad | `jntu@institution.in` | 2 FDRs — both approved |
+| Cochin University of Science and Technology | `cusat@institution.in` | 2 FDRs — 1 expiring, 1 under review |
+| BITS Pilani | `bits@institution.in` | 2 FDRs — 1 refunded, 1 active (renewal of refunded) |
+| Manipal Institute of Technology | `manipal@institution.in` | 2 FDRs — 1 rejected, 1 refund initiated (flagged) |
+
+### Role Capabilities at a Glance
+
+| Capability | Institution | Verifier | AICTE Admin | Approver | Super Admin |
+|------------|:-----------:|:--------:|:-----------:|:--------:|:-----------:|
+| Submit FDR | ✅ | — | — | — | — |
+| View own FDRs | ✅ | — | — | — | — |
+| View all FDRs | — | ✅ | ✅ | ✅ | ✅ |
+| Update FDR status | — | — | ✅ | ✅ | ✅ |
+| Bank verification | — | ✅ | ✅ | ✅ | ✅ |
+| Flag / Unflag FDR | — | ✅ | ✅ | ✅ | ✅ |
+| Scrutiny observations | — | ✅ | ✅ | ✅ | ✅ |
+| Request release/refund | ✅ | — | — | — | — |
+| Review release requests | — | — | ✅ | ✅ | ✅ |
+| Reports & dashboard | — | ✅ | ✅ | ✅ | ✅ |
+| Audit log | — | — | ✅ | — | ✅ |
+| Alert settings | — | — | — | — | ✅ |
+| Trigger maturity scan | — | — | — | — | ✅ |
+
+---
+
 ## Features
 
 ### Core Workflow
@@ -206,7 +250,18 @@ npm run dev
 
 Frontend runs at `http://localhost:3001`
 
-### 4. Create Users
+### 4. Seed Demo Data (optional)
+
+To populate the database with demo institutions, FDRs, verifications, release requests, and audit logs:
+
+```bash
+cd server
+node seed.js
+```
+
+This creates 10 users across all 5 roles, 6 institutions, and 15 FDRs in various states. All seeded accounts use password `demo123`. See the **Demo Login Credentials** section at the top for the full list.
+
+### 5. Create Users Manually
 
 **Admin user:**
 ```bash
@@ -294,6 +349,28 @@ curl -X POST http://localhost:5001/api/auth/register \
 | POST | `/submit` | Submit release/refund request |
 | GET | `/my` | Institution's release requests |
 | GET | `/fdr/:fdr_id` | Release requests for a specific FDR |
+
+---
+
+## Recent Fixes
+
+| Fix | File(s) Changed |
+|-----|----------------|
+| Block re-approval/rejection of already-decided release requests | `server/controllers/releaseController.js` |
+| Server-side validation: maturity date must be after deposit date; required fields; positive amount | `server/controllers/fdrController.js` |
+| Client-side validation: maturity/deposit date check on submit form | `client/src/pages/SubmitFDR.jsx` |
+| Document download now uses authenticated API endpoint instead of broken direct link | `client/src/pages/FDRDetail.jsx` |
+| Decrypt `fdr_number` / `bank_name` in admin release requests list | `server/controllers/releaseController.js` |
+| Hide "Update Status" button for verifier role (was visible but returned 403) | `client/src/pages/AdminDashboard.jsx` |
+
+## Known Limitations
+
+- **Bank API is simulated** — "Verify via Bank API" uses a randomised simulator (70% verified / 20% mismatch / 10% failed). Not connected to a real bank.
+- **Email not configured by default** — all email notifications fall back to `console.log`. Set `EMAIL_HOST` etc. in `.env` to enable real delivery.
+- **One document per FDR** — only a single `document_url` is stored per FDR record. Release requests have their own supporting document field.
+- **No pagination** on the admin FDR list — returns all records. Acceptable for demo scale; add `LIMIT/OFFSET` for production.
+- **Seeded FDRs have no uploaded file** — all 15 seeded FDRs have `document_url = NULL` (demo data). The risk engine correctly scores these as "missing document". Upload a real file when submitting through the UI.
+- **Existing seeded data is stored in plaintext** — `ENCRYPTION_KEY` was not set when seed data was inserted. The decrypt function handles both encrypted and plaintext values transparently. New submissions after setting the key will be encrypted.
 
 ---
 
